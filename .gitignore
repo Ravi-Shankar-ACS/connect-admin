@@ -1,0 +1,160 @@
+# Created by https://www.toptal.com/developers/gitignore/api/node,react
+# Edit at https://www.toptal.com/developers/gitignore?templates=node,react
+
+### Root (React + TypeScript Frontend) ###
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+.pnp.cjs
+.pnp.loader.mjs
+
+# Build outputs
+build/
+dist/
+.next/
+out/
+
+# Production
+.env.production
+.env.production.local
+
+# Testing
+/coverage
+*.lcov
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Runtime data
+.pnpm-debug*
+
+# Misc
+.DS_Store
+.env.local
+.env.development.local
+.env.test.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+### TypeScript ###
+# Compiled output
+**/*.js
+**/*.js.map
+**/*.d.ts
+
+# TypeScript cache
+*.tsbuildinfo
+
+### React Specific ###
+# Parcel files
+.cache/
+.parcel-cache/
+
+# Vite cache
+node_modules/.vite
+node_modules/.cache
+
+# Storybook
+.storybook
+storybook-static
+
+# Jest
+jest-cache/
+jest-coverage/
+
+### Backend (Node.js + TypeScript) ###
+# Backend node_modules
+backend/node_modules/
+
+# Backend build outputs
+backend/build/
+backend/dist/
+
+# Backend logs
+backend/logs/
+backend/*.log
+backend/npm-debug.log*
+backend/yarn-debug.log*
+backend/yarn-error.log*
+
+# Backend coverage
+backend/coverage/
+backend/.nyc_output
+
+# Backend environment files
+backend/.env
+backend/.env.local
+backend/.env.development.local
+backend/.env.production.local
+
+# Backend process files
+backend/*.pid
+
+# Backend database files (if any)
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
+
+# Backend SSL certificates
+backend/*.pem
+backend/*.crt
+backend/*.key
+
+### Development Tools ###
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# Package manager files (uncomment based on your preference)
+# package-lock.json   # If using npm
+# yarn.lock          # If using yarn
+# pnpm-lock.yaml     # If using pnpm
+
+# Environment variables
+.env
+.env.development
+.env.test
+
+# Keep template files
+!.env.example
+!.env.sample
+
+### Testing ###
+# Cypress
+cypress/videos/
+cypress/screenshots/
+cypress/downloads/
+
+# Playwright
+**/playwright-report/
+**/playwright/.cache/
+
+# Testing frameworks
+.jest/
+
+### Docker ###
+.dockerignore
+docker-compose.override.yml
+
+### Temporary Files ###
+*.tmp
+*.temp
+*.bak
+*.backup

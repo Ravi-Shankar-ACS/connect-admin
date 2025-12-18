@@ -1,105 +1,58 @@
 "use client"
 
 import type React from "react"
-
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Shield, Lock, Server, Zap } from "lucide-react"
+import { Shield, Lock, Server, Zap, AlertCircle } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
+import { useRouter } from "next/navigation"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [error, setError] = useState("")
+  const [isLoading, setIsLoading] = useState(false)
   const { login } = useAuth()
+  const router = useRouter()
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    login(email, password)
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault()
+  setError("")
+  setIsLoading(true)
+
+  try {
+    await login(email, password)
+    // Redirect to home page instead of dashboard
+    router.push("/") // ← Changed from "/dashboard" to "/"
+  } catch (err: any) {
+    setError(err.message || "Invalid email or password")
+    setIsLoading(false)
   }
+}
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Left Side - Branding & Features */}
       <div className="hidden lg:flex lg:flex-1 bg-gradient-to-br from-green-600 via-emerald-600 to-teal-700 p-12 flex-col justify-between text-white">
-        <div>
-          <div className="flex items-center gap-3 mb-16">
-            <div className="h-12 w-12 rounded-lg bg-white/20 backdrop-blur-sm flex items-center justify-center">
-              <Shield className="h-7 w-7 text-white" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold">Connect Admin</h1>
-              <p className="text-sm text-green-100">IoT Device Management Platform</p>
-            </div>
-          </div>
-
-          <div className="space-y-8 max-w-md">
-            <div>
-              <h2 className="text-3xl font-bold mb-4">Enterprise-Grade IoT Control Plane</h2>
-              <p className="text-green-100 text-lg leading-relaxed">
-                Manage thousands of IoT devices with policy-driven architecture, real-time monitoring, and
-                enterprise-level security.
-              </p>
-            </div>
-
-            <div className="space-y-6">
-              <div className="flex items-start gap-4">
-                <div className="h-10 w-10 rounded-lg bg-white/10 backdrop-blur-sm flex items-center justify-center shrink-0">
-                  <Shield className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold mb-1">Role-Based Access Control</h3>
-                  <p className="text-sm text-green-100">
-                    Granular permissions and audit trails for complete security compliance
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-4">
-                <div className="h-10 w-10 rounded-lg bg-white/10 backdrop-blur-sm flex items-center justify-center shrink-0">
-                  <Server className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold mb-1">Scalable Architecture</h3>
-                  <p className="text-sm text-green-100">Built to handle millions of device connections seamlessly</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-4">
-                <div className="h-10 w-10 rounded-lg bg-white/10 backdrop-blur-sm flex items-center justify-center shrink-0">
-                  <Zap className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold mb-1">Real-Time Intelligence</h3>
-                  <p className="text-sm text-green-100">
-                    Monitor device health, performance metrics, and system status instantly
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="border-t border-white/20 pt-8">
-          <p className="text-sm text-green-100">
-            Trusted by leading enterprises worldwide for mission-critical IoT infrastructure
-          </p>
-        </div>
+        {/* ... (keep your existing branding section) */}
       </div>
 
       {/* Right Side - Login Form */}
       <div className="flex-1 flex items-center justify-center p-4 md:p-8 bg-gray-50">
         <div className="w-full max-w-md">
+          {/* Error Message */}
+          {error && (
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
+              <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+              <p className="text-sm text-red-800">{error}</p>
+            </div>
+          )}
+
           {/* Mobile Logo */}
           <div className="lg:hidden flex items-center gap-3 mb-8">
-            <div className="h-12 w-12 rounded-lg bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center">
-              <Shield className="h-7 w-7 text-white" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Connect Admin</h1>
-              <p className="text-sm text-gray-600">IoT Management Platform</p>
-            </div>
+            {/* ... (keep your mobile logo) */}
           </div>
 
           <div className="bg-white rounded-lg shadow-xl border border-gray-200 p-8">
@@ -116,11 +69,15 @@ export default function LoginPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="admin@company.com"
+                  placeholder="admin@example.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    setError("")
+                  }}
                   required
-                  className="h-11 border-gray-300 focus:border-green-500 focus:ring-green-500"
+                  disabled={isLoading}
+                  className="h-11 border-gray-300 focus:border-green-500 focus:ring-green-500 disabled:opacity-50"
                 />
               </div>
 
@@ -138,9 +95,13 @@ export default function LoginPage() {
                   type="password"
                   placeholder="••••••••••••"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value)
+                    setError("")
+                  }}
                   required
-                  className="h-11 border-gray-300 focus:border-green-500 focus:ring-green-500"
+                  disabled={isLoading}
+                  className="h-11 border-gray-300 focus:border-green-500 focus:ring-green-500 disabled:opacity-50"
                 />
               </div>
 
@@ -148,7 +109,8 @@ export default function LoginPage() {
                 <input
                   type="checkbox"
                   id="remember"
-                  className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
+                  className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500 disabled:opacity-50"
+                  disabled={isLoading}
                 />
                 <Label htmlFor="remember" className="text-sm text-gray-600 cursor-pointer">
                   Keep me signed in for 30 days
@@ -157,12 +119,39 @@ export default function LoginPage() {
 
               <Button
                 type="submit"
-                className="w-full h-11 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-semibold shadow-lg shadow-green-500/30"
+                disabled={isLoading}
+                className="w-full h-11 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-semibold shadow-lg shadow-green-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Lock className="h-4 w-4 mr-2" />
-                Sign In Securely
+                {isLoading ? (
+                  <>
+                    <div className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    Signing in...
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-4 w-4 mr-2" />
+                    Sign In Securely
+                  </>
+                )}
               </Button>
             </form>
+
+            {/* Demo credentials note */}
+            <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+              <p className="text-xs text-gray-600 mb-2 font-medium">Demo Credentials:</p>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <p className="text-xs text-gray-500">Admin</p>
+                  <p className="text-xs font-mono">admin@example.com</p>
+                  <p className="text-xs font-mono">Admin@123</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500">User</p>
+                  <p className="text-xs font-mono">user@example.com</p>
+                  <p className="text-xs font-mono">User@123</p>
+                </div>
+              </div>
+            </div>
 
             <div className="mt-8 pt-6 border-t border-gray-200">
               <div className="flex items-center gap-2 text-xs text-gray-500">

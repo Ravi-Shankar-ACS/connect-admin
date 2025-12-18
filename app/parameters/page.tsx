@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Pagination } from "@/components/pagination"
 import EmptyState from "@/components/empty-state"
 import Toast, { type ToastType } from "@/components/toast-notification"
 import AddParameterModal from "@/components/parameters/add-parameter-modal"
@@ -43,9 +44,13 @@ type SortConfig = {
 
 export default function ParametersPage() {
   const [selectedParameters, setSelectedParameters] = useState<string[]>([])
+  const [selectedParameter, setSelectedParameter] = useState<any>(null)
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: "", direction: null })
   const [searchTerm, setSearchTerm] = useState("")
   const [hiddenColumns, setHiddenColumns] = useState<string[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
+  
   const [showToast, setShowToast] = useState(false)
   const [toastMessage, setToastMessage] = useState("")
   const [toastType, setToastType] = useState<ToastType>("success")
@@ -56,7 +61,7 @@ export default function ParametersPage() {
   const [showVendorsModal, setShowVendorsModal] = useState(false)
   const [showCloneModal, setShowCloneModal] = useState(false)
   const [showDeactivateModal, setShowDeactivateModal] = useState(false)
-  const [selectedParameter, setSelectedParameter] = useState<any>(null)
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
 
   const parameters = [
     {
@@ -261,67 +266,48 @@ export default function ParametersPage() {
     return sortConfig.direction === "asc" ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
   }
 
-  const handleDelete = () => {
+  const handleAddParameter = (newParameter: any) => {
     setToastType("success")
-    setToastMessage(`Successfully deleted ${selectedParameters.length} parameter(s)`)
+    setToastMessage(`Parameter "${newParameter.name}" created successfully`)
     setShowToast(true)
-    setSelectedParameters([])
-    setShowDeactivateModal(false)
+    setShowAddModal(false)
   }
 
-  const handleAddParameter = () => {
-    setShowAddModal(true)
-  }
-
-  const handleViewParameter = (parameter: any) => {
-    setSelectedParameter(parameter)
-    setShowViewModal(true)
-  }
-
-  const handleEditParameter = (parameter: any) => {
-    setSelectedParameter(parameter)
-    setShowEditModal(true)
-  }
-
-  const handleViewVendors = (parameter: any) => {
-    setSelectedParameter(parameter)
-    setShowVendorsModal(true)
-  }
-
-  const handleCloneParameter = (parameter: any) => {
-    setSelectedParameter(parameter)
-    setShowCloneModal(true)
-  }
-
-  const handleDeactivateParameter = (parameter: any) => {
-    setSelectedParameter(parameter)
-    setShowDeactivateModal(true)
-  }
-
-  const handleAdd = (parameter: any) => {
+  const handleEditParameter = (updatedParameter: any) => {
     setToastType("success")
-    setToastMessage(`Parameter "${parameter.name}" created successfully`)
+    setToastMessage(`Parameter "${updatedParameter.name}" updated successfully`)
     setShowToast(true)
+    setShowEditModal(false)
   }
 
-  const handleSave = (parameter: any) => {
+  const handleCloneParameter = (clonedParameter: any) => {
     setToastType("success")
-    setToastMessage(`Parameter "${parameter.name}" updated successfully`)
+    setToastMessage(`Parameter "${clonedParameter.name}" cloned successfully`)
     setShowToast(true)
+    setShowCloneModal(false)
   }
 
-  const handleClone = (parameter: any) => {
-    setToastType("success")
-    setToastMessage(`Parameter "${parameter.name}" cloned successfully`)
-    setShowToast(true)
-  }
-
-  const handleDeactivate = (action: "deactivate" | "delete") => {
+  const handleDeactivateParameter = (action: "deactivate" | "delete") => {
     setToastType("success")
     setToastMessage(action === "deactivate" ? `Parameter deactivated successfully` : `Parameter deleted successfully`)
     setShowToast(true)
     setShowDeactivateModal(false)
   }
+
+  const handleBulkDelete = () => {
+    setToastType("success")
+    setToastMessage(`Successfully deleted ${selectedParameters.length} parameter(s)`)
+    setShowToast(true)
+    setSelectedParameters([])
+    setShowBulkDeleteDialog(false)
+  }
+
+  const totalItems = filteredAndSortedParameters.length
+  const totalPages = Math.ceil(totalItems / pageSize)
+  const paginatedParameters = filteredAndSortedParameters.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  )
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
@@ -334,7 +320,7 @@ export default function ParametersPage() {
           </p>
         </div>
         <Button
-          onClick={handleAddParameter}
+          onClick={() => setShowAddModal(true)}
           className="gap-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 w-full sm:w-auto"
         >
           <Plus className="h-4 w-4" />
@@ -354,35 +340,38 @@ export default function ParametersPage() {
           />
         </div>
         <div className="flex gap-2 overflow-x-auto">
-          <Button variant="outline" className="gap-2 bg-transparent">
+          <Button variant="outline" className="gap-2 bg-transparent whitespace-nowrap">
             <Filter className="h-4 w-4" />
-            Filter by Type
+            <span className="hidden sm:inline">Filters</span>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-2 bg-transparent">
+              <Button variant="outline" className="gap-2 bg-transparent whitespace-nowrap">
                 <Eye className="h-4 w-4" />
-                Columns
+                <span className="hidden sm:inline">Columns</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {["unit", "validationRules", "defaultValue"].map((col) => (
+              {["unit", "validationRules", "defaultValue", "createdAt"].map((col) => (
                 <DropdownMenuItem key={col} onClick={() => toggleColumn(col)}>
                   {hiddenColumns.includes(col) ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
-                  {col === "unit" ? "Unit" : col === "validationRules" ? "Validation Rules" : "Default Value"}
+                  {col === "unit" ? "Unit" : 
+                   col === "validationRules" ? "Validation Rules" : 
+                   col === "createdAt" ? "Created" :
+                   "Default Value"}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button variant="outline" className="gap-2 bg-transparent" onClick={handleExport}>
+          <Button variant="outline" className="gap-2 bg-transparent whitespace-nowrap" onClick={handleExport}>
             <Download className="h-4 w-4" />
-            Export
+            <span className="hidden sm:inline">Export</span>
           </Button>
           {selectedParameters.length > 0 && (
             <Button
               variant="destructive"
               className="gap-2 whitespace-nowrap"
-              onClick={() => setShowDeactivateModal(true)}
+              onClick={() => setShowBulkDeleteDialog(true)}
             >
               <Trash2 className="h-4 w-4" />
               <span className="hidden sm:inline">Delete ({selectedParameters.length})</span>
@@ -404,7 +393,7 @@ export default function ParametersPage() {
                 : "Get started by adding your first parameter definition"
             }
             actionLabel={searchTerm ? undefined : "Add Parameter"}
-            onAction={searchTerm ? undefined : handleAddParameter}
+            onAction={searchTerm ? undefined : () => setShowAddModal(true)}
           />
         </div>
       ) : (
@@ -422,7 +411,7 @@ export default function ParametersPage() {
                       onCheckedChange={toggleSelectAll}
                     />
                   </TableHead>
-                  <TableHead>
+                  <TableHead className="min-w-[180px]">
                     <button
                       onClick={() => handleSort("name")}
                       className="flex items-center gap-2 hover:text-foreground transition-colors"
@@ -430,7 +419,7 @@ export default function ParametersPage() {
                       Parameter Name <SortIcon column="name" />
                     </button>
                   </TableHead>
-                  <TableHead>
+                  <TableHead className="min-w-[120px]">
                     <button
                       onClick={() => handleSort("key")}
                       className="flex items-center gap-2 hover:text-foreground transition-colors"
@@ -438,7 +427,7 @@ export default function ParametersPage() {
                       Key <SortIcon column="key" />
                     </button>
                   </TableHead>
-                  <TableHead>
+                  <TableHead className="min-w-[120px]">
                     <button
                       onClick={() => handleSort("dataType")}
                       className="flex items-center gap-2 hover:text-foreground transition-colors"
@@ -446,10 +435,16 @@ export default function ParametersPage() {
                       Data Type <SortIcon column="dataType" />
                     </button>
                   </TableHead>
-                  {!hiddenColumns.includes("unit") && <TableHead>Unit</TableHead>}
-                  {!hiddenColumns.includes("validationRules") && <TableHead>Validation Rules</TableHead>}
-                  {!hiddenColumns.includes("defaultValue") && <TableHead>Default Value</TableHead>}
-                  <TableHead>
+                  {!hiddenColumns.includes("unit") && (
+                    <TableHead className="min-w-[80px]">Unit</TableHead>
+                  )}
+                  {!hiddenColumns.includes("validationRules") && (
+                    <TableHead className="min-w-[160px]">Validation Rules</TableHead>
+                  )}
+                  {!hiddenColumns.includes("defaultValue") && (
+                    <TableHead className="min-w-[120px]">Default Value</TableHead>
+                  )}
+                  <TableHead className="min-w-[100px]">
                     <button
                       onClick={() => handleSort("vendorCount")}
                       className="flex items-center gap-2 hover:text-foreground transition-colors"
@@ -457,12 +452,22 @@ export default function ParametersPage() {
                       Vendors <SortIcon column="vendorCount" />
                     </button>
                   </TableHead>
+                  {!hiddenColumns.includes("createdAt") && (
+                    <TableHead className="min-w-[100px]">
+                      <button
+                        onClick={() => handleSort("createdAt")}
+                        className="flex items-center gap-2 hover:text-foreground transition-colors"
+                      >
+                        Created <SortIcon column="createdAt" />
+                      </button>
+                    </TableHead>
+                  )}
                   <TableHead className="w-[50px]"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredAndSortedParameters.map((parameter) => (
-                  <TableRow key={parameter.id}>
+                {paginatedParameters.map((parameter) => (
+                  <TableRow key={parameter.id} className="hover:bg-muted/50">
                     <TableCell>
                       <Checkbox
                         checked={selectedParameters.includes(parameter.id)}
@@ -479,24 +484,50 @@ export default function ParametersPage() {
                       <code className="text-sm font-mono bg-muted px-2 py-1 rounded">{parameter.key}</code>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{parameter.dataType}</Badge>
+                      <Badge variant="outline" className="text-xs">
+                        {parameter.dataType}
+                      </Badge>
                     </TableCell>
                     {!hiddenColumns.includes("unit") && (
-                      <TableCell className="text-muted-foreground text-sm">{parameter.unit}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm">
+                        {parameter.unit}
+                      </TableCell>
                     )}
                     {!hiddenColumns.includes("validationRules") && (
-                      <TableCell className="text-sm text-muted-foreground max-w-xs">
-                        {parameter.validationRules}
+                      <TableCell className="text-sm text-muted-foreground">
+                        <div className="max-w-[200px] truncate" title={parameter.validationRules}>
+                          {parameter.validationRules}
+                        </div>
                       </TableCell>
                     )}
                     {!hiddenColumns.includes("defaultValue") && (
                       <TableCell>
-                        <code className="text-xs font-mono text-muted-foreground">{parameter.defaultValue}</code>
+                        <code className="text-xs font-mono bg-muted/50 px-2 py-1 rounded">
+                          {parameter.defaultValue}
+                        </code>
                       </TableCell>
                     )}
                     <TableCell>
-                      <span className="text-sm text-muted-foreground">{parameter.vendorCount}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium">{parameter.vendorCount}</span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => {
+                            setSelectedParameter(parameter)
+                            setShowVendorsModal(true)
+                          }}
+                        >
+                          View
+                        </Button>
+                      </div>
                     </TableCell>
+                    {!hiddenColumns.includes("createdAt") && (
+                      <TableCell className="text-muted-foreground text-sm">
+                        {parameter.createdAt}
+                      </TableCell>
+                    )}
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -505,20 +536,37 @@ export default function ParametersPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleViewParameter(parameter)}>
+                          <DropdownMenuItem onClick={() => {
+                            setSelectedParameter(parameter)
+                            setShowViewModal(true)
+                          }}>
                             View Details
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleEditParameter(parameter)}>
+                          <DropdownMenuItem onClick={() => {
+                            setSelectedParameter(parameter)
+                            setShowEditModal(true)
+                          }}>
                             Edit Parameter
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleViewVendors(parameter)}>View Vendors</DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleCloneParameter(parameter)}>
+                          <DropdownMenuItem onClick={() => {
+                            setSelectedParameter(parameter)
+                            setShowVendorsModal(true)
+                          }}>
+                            View Vendors
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => {
+                            setSelectedParameter(parameter)
+                            setShowCloneModal(true)
+                          }}>
                             Clone Parameter
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             className="text-destructive"
-                            onClick={() => handleDeactivateParameter(parameter)}
+                            onClick={() => {
+                              setSelectedParameter(parameter)
+                              setShowDeactivateModal(true)
+                            }}
                           >
                             Delete Parameter
                           </DropdownMenuItem>
@@ -530,56 +578,71 @@ export default function ParametersPage() {
               </TableBody>
             </Table>
           </div>
+
+          {/* Pagination */}
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setCurrentPage(1)
+            }}
+          />
         </div>
       )}
 
-      <AddParameterModal open={showAddModal} onOpenChange={setShowAddModal} onAdd={handleAdd} />
-
-      <ViewParameterModal
-        open={showViewModal}
-        onOpenChange={setShowViewModal}
-        parameter={selectedParameter}
-        onEdit={() => {
-          setShowViewModal(false)
-          handleEditParameter(selectedParameter)
-        }}
-        onViewVendors={() => {
-          setShowViewModal(false)
-          handleViewVendors(selectedParameter)
-        }}
-        onClone={() => {
-          setShowViewModal(false)
-          handleCloneParameter(selectedParameter)
-        }}
-        onDeactivate={() => {
-          setShowViewModal(false)
-          handleDeactivateParameter(selectedParameter)
-        }}
+      {/* ✅ Modals */}
+      <AddParameterModal 
+        open={showAddModal} 
+        onOpenChange={setShowAddModal} 
+        onCreate={handleAddParameter} 
       />
 
-      <EditParameterModal
-        open={showEditModal}
-        onOpenChange={setShowEditModal}
-        parameter={selectedParameter}
-        onSave={handleSave}
-      />
+      {selectedParameter && (
+        <>
+          <ViewParameterModal
+            open={showViewModal}
+            onOpenChange={setShowViewModal}
+            parameter={selectedParameter}
+            onEdit={() => {
+              setShowViewModal(false)
+              setShowEditModal(true)
+            }}
+          />
 
-      <ViewVendorsModal open={showVendorsModal} onOpenChange={setShowVendorsModal} parameter={selectedParameter} />
+          <EditParameterModal
+            open={showEditModal}
+            onOpenChange={setShowEditModal}
+            parameter={selectedParameter}
+            onSave={handleEditParameter}
+          />
 
-      <CloneParameterModal
-        open={showCloneModal}
-        onOpenChange={setShowCloneModal}
-        parameter={selectedParameter}
-        onClone={handleClone}
-      />
+          <ViewVendorsModal
+            open={showVendorsModal}
+            onOpenChange={setShowVendorsModal}
+            parameter={selectedParameter}
+          />
 
-      <DeactivateParameterModal
-        open={showDeactivateModal}
-        onOpenChange={setShowDeactivateModal}
-        parameter={selectedParameter}
-        onConfirm={handleDeactivate}
-      />
+          <CloneParameterModal
+            open={showCloneModal}
+            onOpenChange={setShowCloneModal}
+            parameter={selectedParameter}
+            onClone={handleCloneParameter}
+          />
 
+          <DeactivateParameterModal
+            open={showDeactivateModal}
+            onOpenChange={setShowDeactivateModal}
+            parameter={selectedParameter}
+            onConfirm={handleDeactivateParameter}
+          />
+        </>
+      )}
+
+      {/* Toast Notification */}
       {showToast && <Toast type={toastType} message={toastMessage} onClose={() => setShowToast(false)} />}
     </div>
   )

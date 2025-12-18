@@ -126,3 +126,40 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ================================
+   CONNECT ADMIN – SCROLLBARS
+   ================================ */
+
+@layer utilities {
+  .scroll-smooth-fast {
+    scroll-behavior: smooth;
+  }
+
+  .scrollbar-sidebar {
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.55 0.15 150 / 0.45) transparent;
+  }
+
+  .scrollbar-sidebar::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .scrollbar-sidebar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-sidebar::-webkit-scrollbar-thumb {
+    background-color: oklch(0.55 0.15 150 / 0.35);
+    border-radius: 9999px;
+  }
+
+  .scrollbar-sidebar:hover::-webkit-scrollbar-thumb {
+    background-color: oklch(0.55 0.15 150 / 0.6);
+  }
+}
+/* ================================
+   END CONNECT ADMIN – SCROLLBARS
+   ================================ */
+
+   

@@ -1,19 +1,21 @@
 "use client"
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { Settings, Eye, Copy, Trash2 } from "lucide-react"
 
 interface ViewParameterModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   parameter: any
   onEdit: () => void
-  onViewVendors: () => void
-  onClone: () => void
-  onDeactivate: () => void
 }
 
 export default function ViewParameterModal({
@@ -21,128 +23,195 @@ export default function ViewParameterModal({
   onOpenChange,
   parameter,
   onEdit,
-  onViewVendors,
-  onClone,
-  onDeactivate,
 }: ViewParameterModalProps) {
   if (!parameter) return null
 
+  const isEnum = parameter.type === "ENUM"
+  const isRange =
+    parameter.type === "INTEGER_RANGE" ||
+    parameter.type === "FLOAT_RANGE"
+
+  const showConstantValue =
+    parameter.isConstant &&
+    !isEnum &&
+    !isRange
+
+  const showAdvanced =
+    Boolean(parameter.pinCount || parameter.pinType)
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Settings className="h-5 w-5" />
-            Parameter Details
+      <DialogContent className="max-w-xl h-[90vh] p-0 flex flex-col">
+
+        {/* HEADER */}
+        <DialogHeader className="px-6 py-4 border-b">
+          <DialogTitle className="text-lg font-semibold">
+            View Parameter Details
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-6">
-          {/* Identity Section */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Identity</h3>
-            <div className="space-y-2">
-              <div>
-                <p className="text-2xl font-bold">{parameter.name}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <code className="text-sm font-mono bg-muted px-3 py-1.5 rounded">{parameter.key}</code>
-                <Badge variant="outline">{parameter.dataType}</Badge>
-                {parameter.isConstant && <Badge variant="secondary">Constant</Badge>}
-                <Badge className="bg-gradient-to-r from-green-500 to-emerald-600">Active</Badge>
-              </div>
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Definition Section */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Definition</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm text-muted-foreground">Data Type</p>
-                <p className="font-medium">{parameter.dataType}</p>
-              </div>
-              {parameter.unit && (
-                <div>
-                  <p className="text-sm text-muted-foreground">Unit</p>
-                  <p className="font-medium">{parameter.unit}</p>
-                </div>
-              )}
-              <div className="col-span-2">
-                <p className="text-sm text-muted-foreground">Validation Rules</p>
-                <p className="font-medium">{parameter.validationRules}</p>
-              </div>
-              {parameter.defaultValue && (
-                <div>
-                  <p className="text-sm text-muted-foreground">Default Value</p>
-                  <code className="text-sm font-mono bg-muted px-2 py-1 rounded">{parameter.defaultValue}</code>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Usage Section */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Usage</h3>
-            <div className="space-y-2">
-              <div>
-                <p className="text-sm text-muted-foreground">Linked Vendors</p>
-                <p className="font-medium">{parameter.vendorCount} vendor(s)</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Badge variant="outline">Acme IoT Systems</Badge>
-                <Badge variant="outline">TechCorp Sensors</Badge>
-                <Badge variant="outline">SmartDevice Inc.</Badge>
-                {parameter.vendorCount > 3 && <Badge variant="secondary">+{parameter.vendorCount - 3} more</Badge>}
-              </div>
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Metadata Section */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Metadata</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm text-muted-foreground">Created At</p>
-                <p className="font-medium">{parameter.createdAt}</p>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Last Modified</p>
-                <p className="font-medium">{parameter.createdAt}</p>
-              </div>
-            </div>
+        {/* SUMMARY STRIP */}
+        <div className="px-6 py-4 border-b bg-muted/30">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+            <SummaryItem label="Name" value={parameter.name} />
+            <SummaryItem
+              label="Key"
+              value={
+                <code className="bg-muted px-2 py-0.5 rounded font-mono">
+                  {parameter.key}
+                </code>
+              }
+            />
+            <SummaryItem
+              label="Status"
+              value={
+                <Badge className="bg-green-600 text-white">
+                  Active
+                </Badge>
+              }
+            />
+            <SummaryItem label="Type" value={parameter.type} />
+            <SummaryItem
+              label="Constant"
+              value={parameter.isConstant ? "Yes" : "No"}
+            />
           </div>
         </div>
 
-        <DialogFooter className="flex-col sm:flex-row gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+        {/* BODY (SCROLLABLE) */}
+        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-8">
+
+          {/* BASIC */}
+          <Section title="Basic Information">
+            <ReadItem
+              label="Vendors"
+              value={
+                parameter.vendors?.length
+                  ? parameter.vendors.join(", ")
+                  : "—"
+              }
+            />
+          </Section>
+
+          {/* ENUM */}
+          {isEnum && (
+            <Section title="Enum Definition">
+              <ReadItem
+                label="Element Type"
+                value={parameter.enumElementType}
+              />
+              <ReadItem
+                label="Allowed Values"
+                value={parameter.enumValues}
+              />
+            </Section>
+          )}
+
+          {/* CONSTANT VALUE */}
+          {showConstantValue && (
+            <Section title="Constant Value">
+              <ReadValueBlock value={parameter.value} />
+            </Section>
+          )}
+
+          {/* RANGE */}
+          {isRange && (
+            <Section title="Range">
+              <div className="grid grid-cols-2 gap-4">
+                <ReadItem label="Minimum" value={parameter.min} />
+                <ReadItem label="Maximum" value={parameter.max} />
+              </div>
+            </Section>
+          )}
+
+          {/* ADVANCED */}
+          {showAdvanced && (
+            <Section title="Advanced Options">
+              {parameter.pinCount && (
+                <ReadItem
+                  label="Pin Count"
+                  value={parameter.pinCount}
+                />
+              )}
+              {parameter.pinType && (
+                <ReadItem
+                  label="Pin Type"
+                  value={parameter.pinType}
+                />
+              )}
+            </Section>
+          )}
+        </div>
+
+        {/* FOOTER */}
+        <DialogFooter className="px-6 py-4 border-t flex justify-between">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
             Close
           </Button>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onEdit}>
-              Edit Parameter
-            </Button>
-            <Button variant="outline" onClick={onViewVendors} className="gap-2 bg-transparent">
-              <Eye className="h-4 w-4" />
-              View Vendors
-            </Button>
-            <Button variant="outline" onClick={onClone} className="gap-2 bg-transparent">
-              <Copy className="h-4 w-4" />
-              Clone
-            </Button>
-            <Button variant="destructive" onClick={onDeactivate} className="gap-2">
-              <Trash2 className="h-4 w-4" />
-              Deactivate
-            </Button>
-          </div>
+          <Button onClick={onEdit}>Edit Parameter</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/* ================= HELPERS ================= */
+
+function SummaryItem({
+  label,
+  value,
+}: {
+  label: string
+  value: React.ReactNode
+}) {
+  return (
+    <div className="space-y-0.5">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <div className="font-medium">{value}</div>
+    </div>
+  )
+}
+
+function Section({
+  title,
+  children,
+}: {
+  title: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="space-y-4">
+      <h3 className="text-sm font-semibold uppercase text-muted-foreground">
+        {title}
+      </h3>
+      <div className="space-y-3">{children}</div>
+      <Separator />
+    </div>
+  )
+}
+
+function ReadItem({
+  label,
+  value,
+}: {
+  label: string
+  value: React.ReactNode
+}) {
+  return (
+    <div className="space-y-1">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="font-medium">{value}</p>
+    </div>
+  )
+}
+
+function ReadValueBlock({ value }: { value: any }) {
+  return (
+    <pre className="rounded-md bg-muted px-4 py-3 text-sm font-mono overflow-x-auto">
+      {String(value)}
+    </pre>
   )
 }

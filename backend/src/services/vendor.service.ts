@@ -219,74 +219,78 @@ export class VendorService {
 
   // ========== List & Search ==========
   
-  async getAllVendors(options: {
-    page?: number;
-    limit?: number;
-    status?: VendorStatus[];
-    industry?: IndustryType[];
-    search?: string;
-    sortBy?: 'name' | 'created_at' | 'updated_at';
-    sortOrder?: 'asc' | 'desc';
-  } = {}): Promise<{ vendors: Vendor[]; total: number }> {
-    try {
-      const {
-        page = 1,
-        limit = 25,
-        status,
-        industry,
-        search,
-        sortBy = 'created_at',
-        sortOrder = 'desc'
-      } = options;
+async getAllVendors(options: {
+  page?: number;
+  limit?: number;
+  status?: VendorStatus[];
+  industry?: IndustryType[];
+  search?: string;
+  sortBy?: 'name' | 'created_at' | 'updated_at';
+  sortOrder?: 'asc' | 'desc';
+} = {}): Promise<{ vendors: Vendor[]; total: number }> {
+  try {
+    const {
+      page = 1,
+      limit = 25,
+      status,
+      industry,
+      search,
+      sortBy = 'created_at',
+      sortOrder = 'desc'
+    } = options;
 
-      const offset = (page - 1) * limit;
-      
-      // Build WHERE conditions
-      const conditions = ['deleted_at IS NULL'];
-      const params: any[] = [];
-      let paramCount = 1;
+    const offset = (page - 1) * limit;
+    
+    // Build WHERE conditions
+    const conditions = ['v.deleted_at IS NULL'];
+    const params: any[] = [];
+    let paramCount = 1;
 
-      if (status && status.length > 0) {
-        conditions.push(`status = ANY($${paramCount++})`);
-        params.push(status);
-      }
-
-      if (industry && industry.length > 0) {
-        conditions.push(`industry = ANY($${paramCount++})`);
-        params.push(industry);
-      }
-
-      if (search) {
-        conditions.push(`(name ILIKE $${paramCount} OR code ILIKE $${paramCount} OR description ILIKE $${paramCount})`);
-        params.push(`%${search}%`);
-        paramCount++;
-      }
-
-      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-
-      // Count total
-      const countQuery = `SELECT COUNT(*) FROM vendors ${whereClause}`;
-      const countResult = await db.query(countQuery, params);
-      const total = parseInt(countResult.rows[0].count);
-
-      // Get paginated results
-      const query = `
-        SELECT * FROM vendors 
-        ${whereClause}
-        ORDER BY ${sortBy} ${sortOrder.toUpperCase()}
-        LIMIT $${paramCount} OFFSET $${paramCount + 1}
-      `;
-      
-      const result = await db.query(query, [...params, limit, offset]);
-      
-      return {
-        vendors: result.rows,
-        total
-      };
-    } catch (error: any) {
-      throw new Error(`Failed to get vendors: ${error.message}`);
+    if (status && status.length > 0) {
+      conditions.push(`v.status = ANY($${paramCount++})`);
+      params.push(status);
     }
+
+    if (industry && industry.length > 0) {
+      conditions.push(`v.industry = ANY($${paramCount++})`);
+      params.push(industry);
+    }
+
+    if (search) {
+      conditions.push(`(v.name ILIKE $${paramCount} OR v.code ILIKE $${paramCount} OR v.description ILIKE $${paramCount})`);
+      params.push(`%${search}%`);
+      paramCount++;
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    // Count total
+    const countQuery = `SELECT COUNT(*) FROM vendors v ${whereClause}`;
+    const countResult = await db.query(countQuery, params);
+    const total = parseInt(countResult.rows[0].count);
+
+    // ✅ CRITICAL: Get paginated results WITH parameter_count
+    const query = `
+      SELECT v.*,
+             COUNT(DISTINCT vp.parameter_id) as parameter_count
+      FROM vendors v
+      LEFT JOIN vendor_parameters vp ON v.id = vp.vendor_id
+      ${whereClause}
+      GROUP BY v.id
+      ORDER BY v.${sortBy} ${sortOrder.toUpperCase()}
+      LIMIT $${paramCount} OFFSET $${paramCount + 1}
+    `;
+    
+    const result = await db.query(query, [...params, limit, offset]);
+    
+    return {
+      vendors: result.rows,
+      total
+    };
+  } catch (error: any) {
+    throw new Error(`Failed to get vendors: ${error.message}`);
   }
+}
 
   // ========== Dependency Checks ==========
   

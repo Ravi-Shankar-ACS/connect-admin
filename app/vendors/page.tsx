@@ -195,22 +195,22 @@ export default function VendorsPage() {
         v.industry.toLowerCase().includes(searchTerm.toLowerCase()),
     )
 
-if (sortConfig.direction) {
-  filtered.sort((a, b) => {
-    const aVal = a[sortConfig.key as keyof UIVendor]
-    const bVal = b[sortConfig.key as keyof UIVendor]
-    
-    // Handle undefined values
-    if (aVal === undefined && bVal === undefined) return 0
-    if (aVal === undefined) return sortConfig.direction === "asc" ? 1 : -1
-    if (bVal === undefined) return sortConfig.direction === "asc" ? -1 : 1
-    
-    // Now we know both values are defined
-    if (aVal < bVal) return sortConfig.direction === "asc" ? -1 : 1
-    if (aVal > bVal) return sortConfig.direction === "asc" ? 1 : -1
-    return 0
-  })
-}
+    if (sortConfig.direction) {
+      filtered.sort((a, b) => {
+        const aVal = a[sortConfig.key as keyof UIVendor]
+        const bVal = b[sortConfig.key as keyof UIVendor]
+        
+        // Handle undefined values
+        if (aVal === undefined && bVal === undefined) return 0
+        if (aVal === undefined) return sortConfig.direction === "asc" ? 1 : -1
+        if (bVal === undefined) return sortConfig.direction === "asc" ? -1 : 1
+        
+        // Now we know both values are defined
+        if (aVal < bVal) return sortConfig.direction === "asc" ? -1 : 1
+        if (aVal > bVal) return sortConfig.direction === "asc" ? 1 : -1
+        return 0
+      })
+    }
 
     return filtered
   }, [vendors, searchTerm, sortConfig])
@@ -281,24 +281,24 @@ if (sortConfig.direction) {
     return sortConfig.direction === "asc" ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
   }
 
-const handleCreateVendor = async (newVendor: any) => {
-  try {
-    // Show success message
-    setToastType("success")
-    setToastMessage(`Vendor "${newVendor.name}" created successfully!`)
-    setShowToast(true)
-    
-    // Close the modal
-    setShowCreateModal(false)
-    
-    // Refresh the vendors list to show the new vendor
-    fetchVendors()
-  } catch (error) {
-    setToastType("error")
-    setToastMessage(handleAPIError(error))
-    setShowToast(true)
+  const handleCreateVendor = async (newVendor: any) => {
+    try {
+      // Show success message
+      setToastType("success")
+      setToastMessage(`Vendor "${newVendor.name}" created successfully!`)
+      setShowToast(true)
+      
+      // Close the modal
+      setShowCreateModal(false)
+      
+      // Refresh the vendors list to show the new vendor
+      await fetchVendors()
+    } catch (error) {
+      setToastType("error")
+      setToastMessage(handleAPIError(error))
+      setShowToast(true)
+    }
   }
-}
 
   const handleEditVendor = async (updatedVendor: any) => {
     if (!selectedVendor) return
@@ -317,7 +317,7 @@ const handleCreateVendor = async (newVendor: any) => {
         setToastMessage(`Vendor ${updatedVendor.name} updated successfully`)
         setShowToast(true)
         setShowEditModal(false)
-        fetchVendors() // Refresh the list
+        await fetchVendors() // Refresh the list
       } else {
         setToastType("error")
         setToastMessage(response.error || "Failed to update vendor")
@@ -330,32 +330,32 @@ const handleCreateVendor = async (newVendor: any) => {
     }
   }
 
-const handleConfigureAuth = async () => { // Remove parameter
-  // Show success message
-  setToastType("success")
-  setToastMessage("Authentication configured successfully")
-  setShowToast(true)
-  
-  // Close the modal
-  setShowAuthModal(false)
-  
-  // Refresh the vendors list to update auth type display
-  fetchVendors()
-}
+  const handleConfigureAuth = async () => {
+    // Show success message
+    setToastType("success")
+    setToastMessage("Authentication configured successfully")
+    setShowToast(true)
+    
+    // Close the modal
+    setShowAuthModal(false)
+    
+    // Refresh the vendors list to update auth type display
+    await fetchVendors()
+  }
 
-const handleDeleteVendor = async (action: "delete" | "deactivate") => {
-  // Show success message
-  setToastType("success")
-  setToastMessage(`Vendor ${selectedVendor?.name} ${action === "delete" ? "deleted" : "deactivated"} successfully`)
-  setShowToast(true)
-  
-  // Close the modal
-  setShowDeleteModal(false)
-  setSelectedVendor(null)
-  
-  // Refresh the vendors list
-  fetchVendors()
-}
+  const handleDeleteVendor = async (action: "delete" | "deactivate") => {
+    // Show success message
+    setToastType("success")
+    setToastMessage(`Vendor ${selectedVendor?.name} ${action === "delete" ? "deleted" : "deactivated"} successfully`)
+    setShowToast(true)
+    
+    // Close the modal
+    setShowDeleteModal(false)
+    setSelectedVendor(null)
+    
+    // Refresh the vendors list
+    await fetchVendors()
+  }
 
   const handleBulkDelete = async () => {
     if (selectedVendors.length === 0) return
@@ -379,7 +379,7 @@ const handleDeleteVendor = async (action: "delete" | "deactivate") => {
       setShowToast(true)
       setSelectedVendors([])
       setShowBulkDeleteDialog(false)
-      fetchVendors() // Refresh the list
+      await fetchVendors() // Refresh the list
     } catch (error) {
       setToastType("error")
       setToastMessage(handleAPIError(error))
@@ -588,7 +588,7 @@ const handleDeleteVendor = async (action: "delete" | "deactivate") => {
                     )}
                     <TableCell>{vendor.devices.toLocaleString()}</TableCell>
                     {!hiddenColumns.includes("parameters") && (
-                      <TableCell>{vendor.parameters}</TableCell>
+                      <TableCell>{vendor.parameters || 0}</TableCell>
                     )}
                     {!hiddenColumns.includes("lastSync") && (
                       <TableCell className="text-muted-foreground text-sm">
@@ -701,15 +701,18 @@ const handleDeleteVendor = async (action: "delete" | "deactivate") => {
             onSuccess={handleConfigureAuth}
           />
 
+          {/* ✅ FIXED: Correct onUpdate callback signature */}
           <ManageParametersModal
             open={showParamsModal}
             onOpenChange={setShowParamsModal}
             vendor={selectedVendor}
-            onSuccess={() => {
-              setToastType("success")
-              setToastMessage("Parameters updated successfully")
-              setShowToast(true)
-              setShowParamsModal(false)
+            onUpdate={(success, message) => {
+              if (success) {
+                setToastType("success")
+                setToastMessage(message || "Parameters updated successfully")
+                setShowToast(true)
+                fetchVendors() // ✅ Refresh to update parameter counts
+              }
             }}
           />
 

@@ -82,6 +82,21 @@ export const vendorAPI = {
     return api.get(`/api/vendors/${id}/auth-config`);
   },
 
+  // ========== GET VENDOR PARAMETERS ==========
+async getVendorParameters(vendorId: string): Promise<APIResponse<{ parameters: any[] }>> {
+  try {
+    const response = await api.get<APIResponse<{ parameters: any[] }>>(`/api/vendors/${vendorId}/parameters`);
+    return response;
+  } catch (error: any) {
+    console.error('Get vendor parameters error:', error);
+    return {
+      success: false,
+      error: 'SERVER_ERROR',
+      message: 'Failed to fetch vendor parameters'
+    };
+  }
+},
+
   // Save vendor auth config
   async saveVendorAuthConfig(
     id: string,
@@ -92,25 +107,36 @@ export const vendorAPI = {
 };
 
 // Utility function to transform backend vendor to frontend UI vendor
-export const transformVendorForUI = (vendor: Vendor): UIVendor => ({
+// Add this helper function at the top of vendor-api.ts
+export const formatDateForUI = (dateString?: string): string => {
+  if (!dateString) return "—"
+  try {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
+  } catch {
+    return dateString
+  }
+}
+
+// Then update transformVendorForUI
+export const transformVendorForUI = (vendor: any): UIVendor => ({
   id: vendor.id,
   name: vendor.name,
   code: vendor.code,
   status: vendor.status,
   authType: vendor.auth_type || 'Not Configured',
-  clientId: vendor.client_id,
-  parameters: vendor.parameter_count || 0,  // Changed to match modal usage
-  devices: vendor.device_count || 0,        // Changed to match modal usage
-  createdAt: new Date(vendor.created_at).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }),
+  clientId: vendor.client_id || vendor.oauth2_client_id || 'N/A',
+  parameters: vendor.parameter_count || vendor.parameters || 0, // ✅ Handle both
+  devices: vendor.device_count || vendor.devices || 0,
+  createdAt: formatDateForUI(vendor.created_at), // ✅ Use helper
   lastSync: vendor.last_sync || 'Never',
   industry: vendor.industry,
-  description: vendor.description,
-  updatedAt: vendor.updated_at ? new Date(vendor.updated_at).toLocaleDateString() : undefined,
+  description: vendor.description
 });
+
 
 // Error handling utility
 // In /lib/vendor-api.ts, update the handleAPIError function:

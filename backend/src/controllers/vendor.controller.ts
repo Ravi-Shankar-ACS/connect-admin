@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import db from '../config/database';
 import VendorService from '../services/vendor.service';
 import { 
   VendorStatus, 
@@ -518,6 +519,39 @@ export class VendorController {
       });
     }
   }
+
+  // ========== GET VENDOR PARAMETERS ==========
+async getVendorParameters(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+
+    const query = `
+      SELECT p.*, 
+             vp.is_required, vp.default_value, vp.validation_rules,
+             vp.display_order, vp.linked_at
+      FROM parameters p
+      JOIN vendor_parameters vp ON p.id = vp.parameter_id
+      WHERE vp.vendor_id = $1 AND p.deleted_at IS NULL
+      ORDER BY vp.display_order, p.name
+    `;
+
+    const result = await db.query(query, [id]);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        parameters: result.rows
+      }
+    });
+  } catch (error: any) {
+    console.error('Get vendor parameters error:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: 'Failed to get vendor parameters'
+    });
+  }
+}
 
   // ========== SAVE VENDOR AUTH CONFIG ==========
   async saveVendorAuthConfig(req: Request, res: Response) {

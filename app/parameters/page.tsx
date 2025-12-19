@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -36,6 +36,8 @@ import {
   EyeOff,
   Trash2,
 } from "lucide-react"
+import { parameterAPI, transformParametersForUI, handleParameterAPIError } from "@/lib/parameter-api"
+import type { CreateParameterRequest, UIParameter, ParameterQuery, ParameterVariableType, EnumElementType, PinType, ParameterStatus } from "@/lib/types"
 
 type SortConfig = {
   key: string
@@ -44,7 +46,7 @@ type SortConfig = {
 
 export default function ParametersPage() {
   const [selectedParameters, setSelectedParameters] = useState<string[]>([])
-  const [selectedParameter, setSelectedParameter] = useState<any>(null)
+  const [selectedParameter, setSelectedParameter] = useState<UIParameter | null>(null)
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: "", direction: null })
   const [searchTerm, setSearchTerm] = useState("")
   const [hiddenColumns, setHiddenColumns] = useState<string[]>([])
@@ -63,129 +65,72 @@ export default function ParametersPage() {
   const [showDeactivateModal, setShowDeactivateModal] = useState(false)
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
 
-  const parameters = [
-    {
-      id: "1",
-      name: "Temperature",
-      key: "temp",
-      dataType: "Float",
-      unit: "°C",
-      validationRules: "Range: -50 to 150",
-      vendorCount: 8,
-      defaultValue: "20.0",
-      createdAt: "2024-01-10",
-      isConstant: false,
-    },
-    {
-      id: "2",
-      name: "Voltage",
-      key: "voltage",
-      dataType: "Float",
-      unit: "V",
-      validationRules: "Range: 0 to 500",
-      vendorCount: 6,
-      defaultValue: "220.0",
-      createdAt: "2024-01-10",
-      isConstant: false,
-    },
-    {
-      id: "3",
-      name: "Humidity",
-      key: "humidity",
-      dataType: "Integer",
-      unit: "%",
-      validationRules: "Range: 0 to 100",
-      vendorCount: 7,
-      defaultValue: "50",
-      createdAt: "2024-01-10",
-      isConstant: false,
-    },
-    {
-      id: "4",
-      name: "Device Status",
-      key: "status",
-      dataType: "String",
-      unit: "-",
-      validationRules: "Enum: online, offline, error",
-      vendorCount: 12,
-      defaultValue: "offline",
-      createdAt: "2024-01-10",
-      isConstant: false,
-    },
-    {
-      id: "5",
-      name: "Battery Level",
-      key: "battery",
-      dataType: "Integer",
-      unit: "%",
-      validationRules: "Range: 0 to 100",
-      vendorCount: 9,
-      defaultValue: "100",
-      createdAt: "2024-02-15",
-      isConstant: false,
-    },
-    {
-      id: "6",
-      name: "Power Consumption",
-      key: "power_usage",
-      dataType: "Float",
-      unit: "W",
-      validationRules: "Range: 0 to 10000",
-      vendorCount: 5,
-      defaultValue: "0.0",
-      createdAt: "2024-03-08",
-      isConstant: false,
-    },
-    {
-      id: "7",
-      name: "Pressure",
-      key: "pressure",
-      dataType: "Float",
-      unit: "Pa",
-      validationRules: "Range: 0 to 200000",
-      vendorCount: 4,
-      defaultValue: "101325.0",
-      createdAt: "2024-03-22",
-      isConstant: false,
-    },
-    {
-      id: "8",
-      name: "Signal Strength",
-      key: "rssi",
-      dataType: "Integer",
-      unit: "dBm",
-      validationRules: "Range: -120 to 0",
-      vendorCount: 11,
-      defaultValue: "-70",
-      createdAt: "2024-04-12",
-      isConstant: false,
-    },
-    {
-      id: "9",
-      name: "Firmware Version",
-      key: "fw_version",
-      dataType: "String",
-      unit: "-",
-      validationRules: "Regex: ^\\d+\\.\\d+\\.\\d+$",
-      vendorCount: 10,
-      defaultValue: "1.0.0",
-      createdAt: "2024-05-18",
-      isConstant: false,
-    },
-    {
-      id: "10",
-      name: "Location Latitude",
-      key: "lat",
-      dataType: "Float",
-      unit: "°",
-      validationRules: "Range: -90 to 90",
-      vendorCount: 6,
-      defaultValue: "0.0",
-      createdAt: "2024-05-18",
-      isConstant: false,
-    },
-  ]
+  // ============================================
+  // REAL DATA STATE
+  // ============================================
+  const [parameters, setParameters] = useState<UIParameter[]>([])
+  const [loading, setLoading] = useState(true)
+  const [totalItems, setTotalItems] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
 
+  // ============================================
+  // FETCH PARAMETERS FROM API
+  // ============================================
+  const fetchParameters = async () => {
+    try {
+      setLoading(true)
+      const query: ParameterQuery = {
+        page: currentPage,
+        limit: pageSize,
+        search: searchTerm || undefined,
+        sortBy: sortConfig.key as any,
+        sortOrder: sortConfig.direction === 'asc' ? 'asc' : 'desc'
+      }
+
+      const response = await parameterAPI.getParameters(query)
+      
+      if (response.success && response.data) {
+        const { parameters: uiParameters, pagination } = transformParametersForUI(response)
+        setParameters(uiParameters)
+        setTotalItems(pagination?.total || 0)
+        setTotalPages(pagination?.totalPages || 1)
+      } else {
+        showErrorToast(response.message || "Failed to fetch parameters")
+      }
+    } catch (error) {
+      console.error("Error fetching parameters:", error)
+      showErrorToast(handleParameterAPIError(error))
+      setParameters([])
+      setTotalItems(0)
+      setTotalPages(1)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Initial fetch and refetch on dependencies
+  useEffect(() => {
+    fetchParameters()
+  }, [currentPage, pageSize, searchTerm, sortConfig])
+
+  // ============================================
+  // TOAST HELPERS
+  // ============================================
+  const showSuccessToast = (message: string) => {
+    setToastType("success")
+    setToastMessage(message)
+    setShowToast(true)
+  }
+
+  const showErrorToast = (message: string) => {
+    setToastType("error")
+    setToastMessage(message)
+    setShowToast(true)
+  }
+
+  // ============================================
+  // HANDLERS (REAL API INTEGRATION)
+  // ============================================
   const handleSort = (key: string) => {
     let direction: "asc" | "desc" | null = "asc"
     if (sortConfig.key === key) {
@@ -195,39 +140,16 @@ export default function ParametersPage() {
     setSortConfig({ key, direction })
   }
 
-  const filteredAndSortedParameters = useMemo(() => {
-    const filtered = parameters.filter(
-      (parameter) =>
-        parameter.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        parameter.key.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        parameter.dataType.toLowerCase().includes(searchTerm.toLowerCase()),
-    )
-
-    if (sortConfig.direction) {
-      filtered.sort((a, b) => {
-        const aValue = a[sortConfig.key as keyof typeof a]
-        const bValue = b[sortConfig.key as keyof typeof b]
-
-        if (aValue < bValue) return sortConfig.direction === "asc" ? -1 : 1
-        if (aValue > bValue) return sortConfig.direction === "asc" ? 1 : -1
-        return 0
-      })
-    }
-
-    return filtered
-  }, [searchTerm, sortConfig])
-
   const handleExport = () => {
     const csv = [
-      ["Parameter Name", "Key", "Data Type", "Unit", "Validation Rules", "Default Value", "Vendors"],
-      ...filteredAndSortedParameters.map((p) => [
+      ["Parameter Name", "Key", "Data Type", "Vendors", "Status", "Created"],
+      ...parameters.map((p) => [
         p.name,
         p.key,
         p.dataType,
-        p.unit,
-        p.validationRules,
-        p.defaultValue,
         p.vendorCount.toString(),
+        p.status,
+        p.createdAt,
       ]),
     ]
       .map((row) => row.join(","))
@@ -237,15 +159,15 @@ export default function ParametersPage() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = "parameters.csv"
+    a.download = `parameters-${new Date().toISOString().split('T')[0]}.csv`
     a.click()
   }
 
   const toggleSelectAll = () => {
-    if (selectedParameters.length === filteredAndSortedParameters.length && filteredAndSortedParameters.length > 0) {
+    if (selectedParameters.length === parameters.length && parameters.length > 0) {
       setSelectedParameters([])
     } else {
-      setSelectedParameters(filteredAndSortedParameters.map((p) => p.id))
+      setSelectedParameters(parameters.map((p) => p.id))
     }
   }
 
@@ -266,49 +188,185 @@ export default function ParametersPage() {
     return sortConfig.direction === "asc" ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
   }
 
-  const handleAddParameter = (newParameter: any) => {
-    setToastType("success")
-    setToastMessage(`Parameter "${newParameter.name}" created successfully`)
-    setShowToast(true)
-    setShowAddModal(false)
+  // ============================================
+  // MODAL HANDLERS - COMPLETELY FIXED
+  // ============================================
+
+  // Add Parameter Handler - FIXED ALL ISSUES
+  const handleAddParameter = async (newParameter: any) => {
+    try {
+      console.log("[PAGE] Starting parameter creation...")
+      
+      // Prepare the API data
+      const apiData: CreateParameterRequest = {
+        name: newParameter.name,
+        key: newParameter.key,
+        variable_type: newParameter.type as ParameterVariableType,
+        is_constant: newParameter.isConstant || false,
+        default_value: newParameter.defaultValue || undefined,
+        description: newParameter.description || undefined,
+        status: 'active',
+        // Type-specific fields
+        ...(newParameter.isConstant && newParameter.value && { constant_value: newParameter.value }),
+        ...(newParameter.min && { range_min: Number(newParameter.min) }),
+        ...(newParameter.max && { range_max: Number(newParameter.max) }),
+        ...(newParameter.enumElementType && { enum_element_type: newParameter.enumElementType as EnumElementType }),
+        ...(newParameter.enumValues && { 
+          enum_values: typeof newParameter.enumValues === 'string' 
+            ? newParameter.enumValues.split(',').map((v: string) => v.trim()).filter((v: string) => v)
+            : newParameter.enumValues 
+        }),
+        ...(newParameter.pinCount && { pin_count: parseInt(newParameter.pinCount) || undefined }),
+        ...(newParameter.pinType && { pin_type: newParameter.pinType as PinType }),
+        ...(newParameter.unit && { unit: newParameter.unit }),
+        ...(newParameter.validationRules && { validation_rules: newParameter.validationRules }),
+        // Vendor ID for immediate linking (optional)
+        ...(newParameter.vendor && newParameter.vendor !== "none" && newParameter.vendor !== "" && { vendor_id: newParameter.vendor }),
+      };
+
+      console.log("[PAGE] Sending parameter data:", apiData);
+
+      // Create parameter (this handles vendor linking internally in parameter-api.ts)
+      const createResponse = await parameterAPI.createParameter(apiData);
+      
+      console.log("[PAGE] Create response:", createResponse);
+      
+      // CRITICAL FIX: Check response.success, not response.data
+      if (createResponse.success) {
+        console.log("[PAGE] Parameter created successfully, waiting for database sync...")
+        
+        // CRITICAL FIX: Wait for backend to complete vendor linking
+        // The backend might take a moment to process the vendor link
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
+        console.log("[PAGE] Refreshing parameters list...")
+        
+        // Now refresh the parameters list to get updated vendor_count
+        await fetchParameters();
+        
+        console.log("[PAGE] Parameters refreshed successfully")
+        
+        // Show success message
+        showSuccessToast(`Parameter "${newParameter.name}" created successfully`);
+        
+        // CRITICAL FIX: Close modal ONLY after everything completes
+        setShowAddModal(false);
+        
+      } else {
+        // Response indicates failure
+        console.error("[PAGE] Parameter creation failed:", createResponse)
+        showErrorToast(createResponse.message || "Failed to create parameter");
+      }
+      
+    } catch (error) {
+      console.error("[PAGE] Error in handleAddParameter:", error);
+      showErrorToast(handleParameterAPIError(error));
+    }
   }
 
-  const handleEditParameter = (updatedParameter: any) => {
-    setToastType("success")
-    setToastMessage(`Parameter "${updatedParameter.name}" updated successfully`)
-    setShowToast(true)
-    setShowEditModal(false)
+  // Edit Parameter Handler
+  const handleEditParameter = async (success: boolean, message?: string) => {
+    if (success) {
+      showSuccessToast(message || "Parameter updated successfully")
+      setShowEditModal(false)
+      setSelectedParameter(null)
+      await fetchParameters()
+    } else {
+      showErrorToast(message || "Failed to update parameter")
+    }
   }
 
-  const handleCloneParameter = (clonedParameter: any) => {
-    setToastType("success")
-    setToastMessage(`Parameter "${clonedParameter.name}" cloned successfully`)
-    setShowToast(true)
-    setShowCloneModal(false)
+  // Clone Parameter Handler
+  const handleCloneParameter = async (success: boolean, message?: string) => {
+    if (success) {
+      showSuccessToast(message || "Parameter cloned successfully")
+      setShowCloneModal(false)
+      setSelectedParameter(null)
+      await fetchParameters()
+    } else {
+      showErrorToast(message || "Failed to clone parameter")
+    }
   }
 
-  const handleDeactivateParameter = (action: "deactivate" | "delete") => {
-    setToastType("success")
-    setToastMessage(action === "deactivate" ? `Parameter deactivated successfully` : `Parameter deleted successfully`)
-    setShowToast(true)
-    setShowDeactivateModal(false)
+  // Deactivate/Delete Handler
+  const handleDeactivateParameter = async (success: boolean, action: "deactivate" | "delete", message?: string) => {
+    if (success) {
+      showSuccessToast(message || `Parameter ${action === 'deactivate' ? 'deactivated' : 'deleted'} successfully`)
+      setShowDeactivateModal(false)
+      setSelectedParameter(null)
+      await fetchParameters()
+    } else {
+      showErrorToast(message || `Failed to ${action} parameter`)
+    }
   }
 
-  const handleBulkDelete = () => {
-    setToastType("success")
-    setToastMessage(`Successfully deleted ${selectedParameters.length} parameter(s)`)
-    setShowToast(true)
-    setSelectedParameters([])
-    setShowBulkDeleteDialog(false)
+  const handleBulkDelete = async () => {
+    if (selectedParameters.length === 0) return
+    
+    try {
+      const response = await parameterAPI.bulkDeleteParameters(selectedParameters, false)
+      
+      if (response.success) {
+        showSuccessToast(`Successfully processed ${selectedParameters.length} parameter(s)`)
+        setSelectedParameters([])
+        setShowBulkDeleteDialog(false)
+        await fetchParameters()
+      } else {
+        showErrorToast(response.message || "Failed to delete parameters")
+      }
+    } catch (error) {
+      showErrorToast(handleParameterAPIError(error))
+    }
   }
 
-  const totalItems = filteredAndSortedParameters.length
-  const totalPages = Math.ceil(totalItems / pageSize)
-  const paginatedParameters = filteredAndSortedParameters.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
-  )
+  // Filter and sort client-side for immediate UI feedback
+  const filteredAndSortedParameters = useMemo(() => {
+    let filtered = [...parameters]
+    
+    // Search filter
+    if (searchTerm) {
+      filtered = filtered.filter(
+        (parameter) =>
+          parameter.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          parameter.key.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          parameter.dataType.toLowerCase().includes(searchTerm.toLowerCase()),
+      )
+    }
 
+    // Sort (if no server-side sort)
+    if (sortConfig.direction && !searchTerm) {
+      filtered.sort((a, b) => {
+        const aValue = a[sortConfig.key as keyof UIParameter]
+        const bValue = b[sortConfig.key as keyof UIParameter]
+
+        if (aValue < bValue) return sortConfig.direction === "asc" ? -1 : 1
+        if (aValue > bValue) return sortConfig.direction === "asc" ? 1 : -1
+        return 0
+      })
+    }
+
+    return filtered
+  }, [parameters, searchTerm, sortConfig])
+
+  // Paginate results
+  const paginatedParameters = useMemo(() => {
+    if (searchTerm) {
+      return filteredAndSortedParameters.slice(
+        (currentPage - 1) * pageSize,
+        currentPage * pageSize
+      )
+    } else {
+      return filteredAndSortedParameters
+    }
+  }, [filteredAndSortedParameters, currentPage, pageSize, searchTerm])
+
+  // Update pagination based on search
+  const displayTotalItems = searchTerm ? filteredAndSortedParameters.length : totalItems
+  const displayTotalPages = searchTerm ? Math.ceil(filteredAndSortedParameters.length / pageSize) : totalPages
+
+  // ============================================
+  // RENDER
+  // ============================================
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       {/* Page Header */}
@@ -336,7 +394,10 @@ export default function ParametersPage() {
             placeholder="Search parameters..."
             className="pl-9 bg-background"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value)
+              setCurrentPage(1)
+            }}
           />
         </div>
         <div className="flex gap-2 overflow-x-auto">
@@ -352,13 +413,10 @@ export default function ParametersPage() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {["unit", "validationRules", "defaultValue", "createdAt"].map((col) => (
+              {["createdAt"].map((col) => (
                 <DropdownMenuItem key={col} onClick={() => toggleColumn(col)}>
                   {hiddenColumns.includes(col) ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
-                  {col === "unit" ? "Unit" : 
-                   col === "validationRules" ? "Validation Rules" : 
-                   col === "createdAt" ? "Created" :
-                   "Default Value"}
+                  {col === "createdAt" ? "Created" : col}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -382,7 +440,14 @@ export default function ParametersPage() {
       </div>
 
       {/* Parameters Table */}
-      {filteredAndSortedParameters.length === 0 ? (
+      {loading ? (
+        <div className="border border-border rounded-lg bg-card p-8">
+          <div className="flex flex-col items-center justify-center space-y-4">
+            <Settings className="h-12 w-12 animate-spin text-muted-foreground" />
+            <p className="text-muted-foreground">Loading parameters...</p>
+          </div>
+        </div>
+      ) : filteredAndSortedParameters.length === 0 ? (
         <div className="border border-border rounded-lg bg-card">
           <EmptyState
             icon={Settings}
@@ -435,15 +500,6 @@ export default function ParametersPage() {
                       Data Type <SortIcon column="dataType" />
                     </button>
                   </TableHead>
-                  {!hiddenColumns.includes("unit") && (
-                    <TableHead className="min-w-[80px]">Unit</TableHead>
-                  )}
-                  {!hiddenColumns.includes("validationRules") && (
-                    <TableHead className="min-w-[160px]">Validation Rules</TableHead>
-                  )}
-                  {!hiddenColumns.includes("defaultValue") && (
-                    <TableHead className="min-w-[120px]">Default Value</TableHead>
-                  )}
                   <TableHead className="min-w-[100px]">
                     <button
                       onClick={() => handleSort("vendorCount")}
@@ -478,6 +534,9 @@ export default function ParametersPage() {
                       <div className="flex items-center gap-2">
                         <Settings className="h-4 w-4 text-muted-foreground" />
                         <span className="font-medium">{parameter.name}</span>
+                        {parameter.status === 'inactive' && (
+                          <Badge variant="secondary" className="text-xs">Inactive</Badge>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -488,25 +547,6 @@ export default function ParametersPage() {
                         {parameter.dataType}
                       </Badge>
                     </TableCell>
-                    {!hiddenColumns.includes("unit") && (
-                      <TableCell className="text-muted-foreground text-sm">
-                        {parameter.unit}
-                      </TableCell>
-                    )}
-                    {!hiddenColumns.includes("validationRules") && (
-                      <TableCell className="text-sm text-muted-foreground">
-                        <div className="max-w-[200px] truncate" title={parameter.validationRules}>
-                          {parameter.validationRules}
-                        </div>
-                      </TableCell>
-                    )}
-                    {!hiddenColumns.includes("defaultValue") && (
-                      <TableCell>
-                        <code className="text-xs font-mono bg-muted/50 px-2 py-1 rounded">
-                          {parameter.defaultValue}
-                        </code>
-                      </TableCell>
-                    )}
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium">{parameter.vendorCount}</span>
@@ -582,9 +622,9 @@ export default function ParametersPage() {
           {/* Pagination */}
           <Pagination
             currentPage={currentPage}
-            totalPages={totalPages}
+            totalPages={displayTotalPages}
             pageSize={pageSize}
-            totalItems={totalItems}
+            totalItems={displayTotalItems}
             onPageChange={setCurrentPage}
             onPageSizeChange={(size) => {
               setPageSize(size)
@@ -594,7 +634,7 @@ export default function ParametersPage() {
         </div>
       )}
 
-      {/* ✅ Modals */}
+      {/* MODALS */}
       <AddParameterModal 
         open={showAddModal} 
         onOpenChange={setShowAddModal} 
@@ -606,7 +646,7 @@ export default function ParametersPage() {
           <ViewParameterModal
             open={showViewModal}
             onOpenChange={setShowViewModal}
-            parameter={selectedParameter}
+            parameterId={selectedParameter.id}
             onEdit={() => {
               setShowViewModal(false)
               setShowEditModal(true)
@@ -640,6 +680,27 @@ export default function ParametersPage() {
             onConfirm={handleDeactivateParameter}
           />
         </>
+      )}
+
+      {/* Bulk Delete Confirmation Dialog */}
+      {showBulkDeleteDialog && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-background rounded-lg p-6 max-w-md">
+            <h3 className="text-lg font-semibold mb-2">Delete Parameters</h3>
+            <p className="text-muted-foreground mb-4">
+              Are you sure you want to delete {selectedParameters.length} selected parameter(s)? 
+              This action cannot be undone.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowBulkDeleteDialog(false)}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={handleBulkDelete}>
+                Delete {selectedParameters.length} Parameter(s)
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Toast Notification */}

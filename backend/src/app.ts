@@ -3,7 +3,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { apiLimiter } from './middleware/rateLimit.middleware';
 import authRoutes from './routes/auth.routes';
-import vendorRoutes from './routes/vendor.routes'; // Add this import
+import vendorRoutes from './routes/vendor.routes';
+import parameterRoutes from './routes/parameter.routes'; // NEW IMPORT
 
 class App {
   public app: Application;
@@ -51,8 +52,11 @@ class App {
     // API routes
     this.app.use('/api/auth', authRoutes);
     
-    // Vendor routes - ADD THIS LINE
+    // Vendor routes
     this.app.use('/api/vendors', vendorRoutes);
+
+    // Parameter routes - ADD THIS LINE
+    this.app.use('/api/parameters', parameterRoutes);
 
     // 404 handler
     this.app.use('*', (_req: Request, res: Response) => {

@@ -16,9 +16,13 @@ router.get('/', apiLimiter, VendorController.getAllVendors);
 // GET /api/vendors/:id - Get vendor by ID (any authenticated user can view)
 router.get('/:id', apiLimiter, VendorController.getVendor);
 
+// ✅ FIX: MOVED THIS BEFORE requireRole('admin')
+// GET /api/vendors/:id/parameters - Get parameters linked to vendor
+router.get('/:id/parameters', apiLimiter, VendorController.getVendorParameters);
+
 // ========== ADMIN-ONLY ROUTES ==========
 
-// Apply admin role check middleware to all admin routes
+// Apply admin role check middleware to all routes below this point
 router.use(requireRole('admin'));
 
 // POST /api/vendors - Create new vendor (admin only)

@@ -4,7 +4,8 @@ import helmet from 'helmet';
 import { apiLimiter } from './middleware/rateLimit.middleware';
 import authRoutes from './routes/auth.routes';
 import vendorRoutes from './routes/vendor.routes';
-import parameterRoutes from './routes/parameter.routes'; // NEW IMPORT
+import parameterRoutes from './routes/parameter.routes';
+import itemTypeRoutes from './routes/item-type.routes'; // ⭐ NEW IMPORT
 
 class App {
   public app: Application;
@@ -44,25 +45,42 @@ class App {
       res.json({ 
         status: 'OK', 
         timestamp: new Date().toISOString(),
-        service: 'Authentication API',
+        service: 'Device Management API',
         version: '1.0.0',
+        modules: {
+          authentication: 'active',
+          vendors: 'active',
+          parameters: 'active',
+          itemTypes: 'active', // ⭐ NEW
+        }
       });
     });
 
-    // API routes
+    // ============================================
+    // API ROUTES
+    // ============================================
+    
+    // Authentication
     this.app.use('/api/auth', authRoutes);
     
-    // Vendor routes
+    // Vendor Management
     this.app.use('/api/vendors', vendorRoutes);
 
-    // Parameter routes - ADD THIS LINE
+    // Parameter Management
     this.app.use('/api/parameters', parameterRoutes);
 
-    // 404 handler
+    // Item Type Management ⭐ NEW
+    this.app.use('/api/item-types', itemTypeRoutes);
+
+    // ============================================
+    // 404 HANDLER
+    // ============================================
     this.app.use('*', (_req: Request, res: Response) => {
       res.status(404).json({
+        success: false,
         error: 'NOT_FOUND',
         message: 'Endpoint not found',
+        hint: 'Check API documentation for available endpoints'
       });
     });
   }
@@ -72,10 +90,12 @@ class App {
       console.error('Server error:', err);
       
       res.status(500).json({
+        success: false,
         error: 'SERVER_ERROR',
         message: process.env.NODE_ENV === 'development' 
           ? err.message 
           : 'Internal server error',
+        ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
       });
     });
   }

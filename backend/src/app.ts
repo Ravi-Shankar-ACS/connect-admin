@@ -5,7 +5,8 @@ import { apiLimiter } from './middleware/rateLimit.middleware';
 import authRoutes from './routes/auth.routes';
 import vendorRoutes from './routes/vendor.routes';
 import parameterRoutes from './routes/parameter.routes';
-import itemTypeRoutes from './routes/item-type.routes'; // ⭐ NEW IMPORT
+import itemTypeRoutes from './routes/item-type.routes';
+import commPolicyRoutes from './routes/commPolicy.routes'; // ⭐ NEW IMPORT
 
 class App {
   public app: Application;
@@ -51,7 +52,8 @@ class App {
           authentication: 'active',
           vendors: 'active',
           parameters: 'active',
-          itemTypes: 'active', // ⭐ NEW
+          itemTypes: 'active',
+          communicationPolicies: 'active', // ⭐ NEW
         }
       });
     });
@@ -69,8 +71,11 @@ class App {
     // Parameter Management
     this.app.use('/api/parameters', parameterRoutes);
 
-    // Item Type Management ⭐ NEW
+    // Item Type Management
     this.app.use('/api/item-types', itemTypeRoutes);
+
+    // Communication Policy Management ⭐ NEW
+    this.app.use('/api/comm-policies', commPolicyRoutes);
 
     // ============================================
     // 404 HANDLER

@@ -1,168 +1,138 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuCheckboxItem,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
-import { Pagination } from "@/components/pagination"
-import { ConfirmationDialog } from "@/components/confirmation-dialog"
-import { Toast, type ToastType } from "@/components/toast-notification"
+import {
+  Plus,
+  Search,
+  Filter,
+  Download,
+  MoreHorizontal,
+  Eye,
+  Edit2,
+  Trash2,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  Columns3,
+  Radio,
+  Loader2,
+} from "lucide-react"
 import { CreateCommPolicyModal } from "@/components/comm-policies/create-comm-policy-modal"
 import { ViewCommPolicyModal } from "@/components/comm-policies/view-comm-policy-modal"
 import { EditCommPolicyModal } from "@/components/comm-policies/edit-comm-policy-modal"
 import { DeleteCommPolicyModal } from "@/components/comm-policies/delete-comm-policy-modal"
-import {
-  Search,
-  Plus,
-  MoreHorizontal,
-  Radio,
-  Filter,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
-  Download,
-  Eye,
-  EyeOff,
-  Trash2,
-  Cpu,
-} from "lucide-react"
+import { commPolicyAPI, type CommPolicy } from "@/lib/comm-policy-api"
 
-type SortConfig = {
-  key: string
-  direction: "asc" | "desc" | null
-}
+type ToastType = "success" | "error"
 
-export default function CommPoliciesPage() {
+export default function CommunicationPoliciesPage() {
+  // ============================================================================
+  // STATE
+  // ============================================================================
+  const [policies, setPolicies] = useState<CommPolicy[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedPolicy, setSelectedPolicy] = useState<CommPolicy | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [selectedPolicy, setSelectedPolicy] = useState<any>(null)
-  const [sortConfig, setSortConfig] = useState<SortConfig>({ key: "", direction: null })
   const [searchTerm, setSearchTerm] = useState("")
   const [hiddenColumns, setHiddenColumns] = useState<string[]>([])
+  const [sortConfig, setSortConfig] = useState<{
+    key: string
+    direction: "asc" | "desc" | null
+  }>({ key: "", direction: null })
+  
+  // Pagination
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalCount, setTotalCount] = useState(0)
   
+  // Toast
   const [showToast, setShowToast] = useState(false)
   const [toastMessage, setToastMessage] = useState("")
   const [toastType, setToastType] = useState<ToastType>("success")
 
+  // Modals
   const [showAddModal, setShowAddModal] = useState(false)
   const [showViewModal, setShowViewModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
 
+  // Filters
   const [protocolFilter, setProtocolFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
   const [formatFilter, setFormatFilter] = useState("all")
 
-  const policies = [
-    {
-      id: "1",
-      name: "MQTT JSON Telemetry",
-      icon: "radio",
-      groupName: "mqtt-cluster-01",
-      firmwareControlled: true,
-      itemType: "OTTGBM_ABS25001",
-      protocol: "MQTT",
-      messageFormat: "JSON",
-      topic: "RWLOAD",
-      messageStructure: 1,
-      payloadConfiguration: true,
-      confirmationMessage: false,
-      status: "Active",
-      linkedItems: 3,
-      version: "v1.2",
-      description: "MQTT-based telemetry with JSON payload",
-      createdAt: "2025-01-05",
-    },
-    {
-      id: "2",
-      name: "HTTP ABRAP Push",
-      icon: "radio",
-      groupName: "http-cluster-01",
-      firmwareControlled: false,
-      itemType: "OTTGBM_AB255X01",
-      protocol: "HTTP",
-      messageFormat: "ABRAP",
-      topic: "TELEMETRY",
-      messageStructure: 2,
-      payloadConfiguration: true,
-      confirmationMessage: true,
-      status: "Active",
-      linkedItems: 2,
-      version: "v2.0",
-      description: "HTTP push with ABRAP message format",
-      createdAt: "2025-01-08",
-    },
-    {
-      id: "3",
-      name: "WebSocket JSON Real-time",
-      icon: "radio",
-      groupName: "ws-cluster-01",
-      firmwareControlled: false,
-      itemType: "OTTGBM_ABS25001",
-      protocol: "WebSocket",
-      messageFormat: "JSON",
-      topic: "REALTIME",
-      messageStructure: 1,
-      payloadConfiguration: false,
-      confirmationMessage: false,
-      status: "Draft",
-      linkedItems: 0,
-      version: "v1.0",
-      description: "Real-time bidirectional WebSocket communication",
-      createdAt: "2025-01-15",
-    },
-    {
-      id: "4",
-      name: "MQTT ABRAP Commands",
-      icon: "radio",
-      groupName: "mqtt-cluster-02",
-      firmwareControlled: true,
-      itemType: "OTTGBM_ABS25001",
-      protocol: "MQTT",
-      messageFormat: "ABRAP",
-      topic: "COMMANDS",
-      messageStructure: 3,
-      payloadConfiguration: true,
-      confirmationMessage: true,
-      status: "Active",
-      linkedItems: 1,
-      version: "v1.5",
-      description: "Command and control with ABRAP format",
-      createdAt: "2025-01-20",
-    },
-    {
-      id: "5",
-      name: "TCP Binary Stream",
-      icon: "radio",
-      groupName: "tcp-cluster-01",
-      firmwareControlled: true,
-      itemType: "OTTGBM_ABS25001",
-      protocol: "TCP",
-      messageFormat: "Binary",
-      topic: "STREAM",
-      messageStructure: 1,
-      payloadConfiguration: false,
-      confirmationMessage: false,
-      status: "Deprecated",
-      linkedItems: 0,
-      version: "v0.9",
-      description: "Binary data streaming over TCP",
-      createdAt: "2025-01-25",
-    },
-  ]
+  // ============================================================================
+  // LOAD POLICIES FROM API
+  // ============================================================================
+  useEffect(() => {
+    loadPolicies()
+  }, [currentPage, pageSize, protocolFilter, statusFilter, searchTerm, sortConfig])
 
+  const loadPolicies = async () => {
+    try {
+      setLoading(true)
+      const result = await commPolicyAPI.getAllPolicies({
+        page: currentPage,
+        limit: pageSize,
+        protocol: protocolFilter !== 'all' ? protocolFilter : undefined,
+        status: statusFilter !== 'all' ? statusFilter : undefined,
+        search: searchTerm || undefined,
+        sortBy: sortConfig.key || undefined,
+        sortOrder: sortConfig.direction || undefined,
+      })
+      
+      setPolicies(result.policies)
+      setTotalPages(result.pagination.totalPages)
+      setTotalCount(result.pagination.total)
+    } catch (error: any) {
+      console.error('Failed to load policies:', error)
+      showToastMessage('Failed to load communication policies', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ============================================================================
+  // HELPER FUNCTIONS
+  // ============================================================================
+  const showToastMessage = (message: string, type: ToastType = "success") => {
+    setToastMessage(message)
+    setToastType(type)
+    setShowToast(true)
+    setTimeout(() => setShowToast(false), 3000)
+  }
+
+  // ============================================================================
+  // SORTING
+  // ============================================================================
   const handleSort = (key: string) => {
     let direction: "asc" | "desc" | null = "asc"
     if (sortConfig.key === key) {
@@ -176,41 +146,32 @@ export default function CommPoliciesPage() {
     setSortConfig({ key, direction })
   }
 
-  const filteredAndSortedPolicies = useMemo(() => {
-    const filtered = policies.filter((policy) => {
-      const matchesSearch =
-        policy.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        policy.groupName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        policy.description.toLowerCase().includes(searchTerm.toLowerCase())
-
-      const matchesProtocol = protocolFilter === "all" || policy.protocol === protocolFilter
-      const matchesStatus = statusFilter === "all" || policy.status === statusFilter
-      const matchesFormat = formatFilter === "all" || policy.messageFormat === formatFilter
-
-      return matchesSearch && matchesProtocol && matchesStatus && matchesFormat
-    })
-
-    if (sortConfig.direction) {
-      filtered.sort((a, b) => {
-        const aVal = a[sortConfig.key as keyof typeof a]
-        const bVal = b[sortConfig.key as keyof typeof b]
-        if (aVal < bVal) return sortConfig.direction === "asc" ? -1 : 1
-        if (aVal > bVal) return sortConfig.direction === "asc" ? 1 : -1
-        return 0
-      })
+  const SortIcon = ({ column }: { column: string }) => {
+    if (sortConfig.key !== column || !sortConfig.direction) {
+      return <ArrowUpDown className="h-4 w-4 opacity-50" />
     }
+    return sortConfig.direction === "asc" ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
+  }
 
-    return filtered
-  }, [policies, searchTerm, sortConfig, protocolFilter, statusFilter, formatFilter])
+  // ============================================================================
+  // CLIENT-SIDE FILTERING (for format filter only, as backend doesn't support it)
+  // ============================================================================
+  const filteredPolicies = useMemo(() => {
+    if (formatFilter === "all") return policies
+    return policies.filter(p => p.messageFormat === formatFilter)
+  }, [policies, formatFilter])
 
+  // ============================================================================
+  // EXPORT
+  // ============================================================================
   const handleExport = () => {
     const csv = [
       ["Name", "Protocol", "Message Format", "Topic", "Group", "Status", "Linked Items", "Created"],
-      ...filteredAndSortedPolicies.map((p) => [
+      ...filteredPolicies.map((p) => [
         p.name,
         p.protocol,
         p.messageFormat,
-        p.topic,
+        p.topic || '',
         p.groupName,
         p.status,
         p.linkedItems,
@@ -228,11 +189,14 @@ export default function CommPoliciesPage() {
     a.click()
   }
 
+  // ============================================================================
+  // SELECTION
+  // ============================================================================
   const toggleSelectAll = () => {
-    if (selectedIds.length === filteredAndSortedPolicies.length && filteredAndSortedPolicies.length > 0) {
+    if (selectedIds.length === filteredPolicies.length && filteredPolicies.length > 0) {
       setSelectedIds([])
     } else {
-      setSelectedIds(filteredAndSortedPolicies.map((p) => p.id))
+      setSelectedIds(filteredPolicies.map((p) => p.id))
     }
   }
 
@@ -242,225 +206,264 @@ export default function CommPoliciesPage() {
     )
   }
 
+  // ============================================================================
+  // COLUMN VISIBILITY
+  // ============================================================================
   const toggleColumn = (column: string) => {
     setHiddenColumns((prev) => (prev.includes(column) ? prev.filter((c) => c !== column) : [...prev, column]))
   }
 
-  const SortIcon = ({ column }: { column: string }) => {
-    if (sortConfig.key !== column || !sortConfig.direction) {
-      return <ArrowUpDown className="h-4 w-4 opacity-50" />
+  // ============================================================================
+  // CRUD HANDLERS
+  // ============================================================================
+  const handleCreatePolicy = async (newPolicyData: Partial<CommPolicy>) => {
+    try {
+      const createdPolicy = await commPolicyAPI.createPolicy(newPolicyData)
+      showToastMessage(`Communication Policy "${createdPolicy.name}" created successfully`, "success")
+      setShowAddModal(false)
+      loadPolicies() // Reload list
+    } catch (error: any) {
+      console.error('Failed to create policy:', error)
+      showToastMessage(error.message || 'Failed to create communication policy', 'error')
     }
-    return sortConfig.direction === "asc" ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
   }
 
-  const handleCreatePolicy = (newPolicy: any) => {
-    setToastType("success")
-    setToastMessage(`Communication Policy "${newPolicy.name}" created successfully`)
-    setShowToast(true)
-    setShowAddModal(false)
-  }
-
-  const handleEditPolicy = (updatedPolicy: any) => {
-    setToastType("success")
-    setToastMessage(`Communication Policy "${updatedPolicy.name}" updated successfully`)
-    setShowToast(true)
-    setShowEditModal(false)
-  }
-
-  const handleDeletePolicy = (action: "delete" | "deprecate") => {
-    setToastType("success")
-    setToastMessage(`Policy ${action === "delete" ? "deleted" : "deprecated"} successfully`)
-    setShowToast(true)
-    setShowDeleteModal(false)
-    setSelectedPolicy(null)
-  }
-
-  const handleBulkDelete = () => {
-    setToastType("success")
-    setToastMessage(`Successfully deprecated ${selectedIds.length} policy/policies`)
-    setShowToast(true)
-    setSelectedIds([])
-    setShowBulkDeleteDialog(false)
-  }
-
-  const getStatusBadge = (status: string) => {
-    const variants: Record<string, string> = {
-      Active: "bg-gradient-to-r from-green-500 to-emerald-500 text-white border-0",
-      Draft: "bg-gradient-to-r from-yellow-400 to-amber-500 text-white border-0",
-      Deprecated: "bg-gradient-to-r from-pink-500 to-rose-500 text-white border-0",
+  const handleEditPolicy = async (updatedPolicyData: Partial<CommPolicy>) => {
+    if (!selectedPolicy) return
+    
+    try {
+      const updatedPolicy = await commPolicyAPI.updatePolicy(selectedPolicy.id, updatedPolicyData)
+      showToastMessage(`Communication Policy "${updatedPolicy.name}" updated successfully`, "success")
+      setShowEditModal(false)
+      setSelectedPolicy(null)
+      loadPolicies() // Reload list
+    } catch (error: any) {
+      console.error('Failed to update policy:', error)
+      showToastMessage(error.message || 'Failed to update communication policy', 'error')
     }
-
-    return <Badge className={variants[status]}>{status}</Badge>
   }
 
-  const getFormatBadge = (format: string) => {
-    const variants: Record<string, string> = {
-      JSON: "bg-gradient-to-r from-blue-500 to-indigo-500 text-white border-0",
-      ABRAP: "bg-gradient-to-r from-purple-500 to-pink-500 text-white border-0",
-      Binary: "bg-gradient-to-r from-gray-600 to-slate-700 text-white border-0",
+  const handleDeletePolicy = async (action: "delete" | "deprecate") => {
+    if (!selectedPolicy) return
+    
+    try {
+      if (action === "delete") {
+        await commPolicyAPI.deletePolicy(selectedPolicy.id)
+        showToastMessage(`Policy "${selectedPolicy.name}" deleted successfully`, "success")
+      } else {
+        await commPolicyAPI.deprecatePolicy(selectedPolicy.id)
+        showToastMessage(`Policy "${selectedPolicy.name}" deprecated successfully`, "success")
+      }
+      
+      setShowDeleteModal(false)
+      setSelectedPolicy(null)
+      loadPolicies() // Reload list
+    } catch (error: any) {
+      console.error(`Failed to ${action} policy:`, error)
+      showToastMessage(error.message || `Failed to ${action} communication policy`, 'error')
     }
-
-    return <Badge className={variants[format] || "bg-gray-100 text-gray-800"}>{format}</Badge>
   }
 
-  const totalItems = filteredAndSortedPolicies.length
-  const totalPages = Math.ceil(totalItems / pageSize)
-  const paginatedPolicies = filteredAndSortedPolicies.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
-  )
+  const handleBulkDeprecate = async () => {
+    if (selectedIds.length === 0) return
+    
+    try {
+      await commPolicyAPI.bulkDeprecate(selectedIds)
+      showToastMessage(`${selectedIds.length} policies deprecated successfully`, "success")
+      setSelectedIds([])
+      setShowBulkDeleteDialog(false)
+      loadPolicies() // Reload list
+    } catch (error: any) {
+      console.error('Failed to bulk deprecate:', error)
+      showToastMessage(error.message || 'Failed to deprecate policies', 'error')
+    }
+  }
 
+  // ============================================================================
+  // VIEW/EDIT/DELETE ACTIONS
+  // ============================================================================
+  const handleViewPolicy = (policy: CommPolicy) => {
+    setSelectedPolicy(policy)
+    setShowViewModal(true)
+  }
+
+  const handleEditPolicyClick = (policy: CommPolicy) => {
+    setSelectedPolicy(policy)
+    setShowEditModal(true)
+  }
+
+  const handleDeletePolicyClick = (policy: CommPolicy) => {
+    setSelectedPolicy(policy)
+    setShowDeleteModal(true)
+  }
+
+  // ============================================================================
+  // RENDER
+  // ============================================================================
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="container mx-auto py-6 space-y-6">
+      {/* Toast Notification */}
+      {showToast && (
+        <div
+          className={`fixed top-4 right-4 z-50 p-4 rounded-lg shadow-lg ${
+            toastType === "success"
+              ? "bg-green-500 text-white"
+              : "bg-red-500 text-white"
+          }`}
+        >
+          {toastMessage}
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-foreground">Communication Policies</h1>
-          <p className="text-muted-foreground mt-1 text-sm md:text-base">
-            Define transport-level device connectivity behavior
+          <h1 className="text-3xl font-bold">Communication Policies</h1>
+          <p className="text-muted-foreground">
+            Manage transport-level device connectivity configurations
           </p>
         </div>
         <Button
           onClick={() => setShowAddModal(true)}
-          className="gap-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 w-full sm:w-auto"
+          className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 gap-2"
         >
           <Plus className="h-4 w-4" />
-          Create Policy
+          Add Policy
         </Button>
       </div>
 
-      {/* Search and Filters */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <div className="relative flex-1 max-w-full sm:max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      {/* Filters & Search */}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search policies..."
-            className="pl-9 bg-background"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-10"
           />
         </div>
-        <div className="flex gap-2 overflow-x-auto">
-          <Select value={protocolFilter} onValueChange={setProtocolFilter}>
-            <SelectTrigger className="w-[140px] bg-transparent">
-              <SelectValue placeholder="Protocol" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Protocols</SelectItem>
-              <SelectItem value="MQTT">MQTT</SelectItem>
-              <SelectItem value="HTTP">HTTP</SelectItem>
-              <SelectItem value="WebSocket">WebSocket</SelectItem>
-              <SelectItem value="TCP">TCP</SelectItem>
-            </SelectContent>
-          </Select>
 
-          <Select value={formatFilter} onValueChange={setFormatFilter}>
-            <SelectTrigger className="w-[140px] bg-transparent">
-              <SelectValue placeholder="Format" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Formats</SelectItem>
-              <SelectItem value="JSON">JSON</SelectItem>
-              <SelectItem value="ABRAP">ABRAP</SelectItem>
-              <SelectItem value="Binary">Binary</SelectItem>
-            </SelectContent>
-          </Select>
+        <Select value={protocolFilter} onValueChange={setProtocolFilter}>
+          <SelectTrigger className="w-[180px]">
+            <Filter className="h-4 w-4 mr-2" />
+            <SelectValue placeholder="Protocol" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Protocols</SelectItem>
+            <SelectItem value="MQTT">MQTT</SelectItem>
+            <SelectItem value="HTTP">HTTP</SelectItem>
+            <SelectItem value="WEBSOCKET">WebSocket</SelectItem>
+            <SelectItem value="TCP">TCP</SelectItem>
+          </SelectContent>
+        </Select>
 
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[140px] bg-transparent">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Status</SelectItem>
-              <SelectItem value="Active">Active</SelectItem>
-              <SelectItem value="Draft">Draft</SelectItem>
-              <SelectItem value="Deprecated">Deprecated</SelectItem>
-            </SelectContent>
-          </Select>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="Active">Active</SelectItem>
+            <SelectItem value="Draft">Draft</SelectItem>
+            <SelectItem value="Deprecated">Deprecated</SelectItem>
+          </SelectContent>
+        </Select>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-2 bg-transparent whitespace-nowrap">
-                <Eye className="h-4 w-4" />
-                <span className="hidden sm:inline">Columns</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {["description", "itemType", "firmware", "version", "groupName", "createdAt"].map((col) => (
-                <DropdownMenuItem key={col} onClick={() => toggleColumn(col)}>
-                  {hiddenColumns.includes(col) ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
-                  {col === "description" ? "Description" : 
-                   col === "itemType" ? "Item Type" :
-                   col === "firmware" ? "Firmware" :
-                   col === "version" ? "Version" :
-                   col === "groupName" ? "Group Name" :
-                   "Created"}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+        <Select value={formatFilter} onValueChange={setFormatFilter}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue placeholder="Format" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Formats</SelectItem>
+            <SelectItem value="JSON">JSON</SelectItem>
+            <SelectItem value="ARRAY">ARRAY</SelectItem>
+          </SelectContent>
+        </Select>
 
-          <Button variant="outline" className="gap-2 bg-transparent whitespace-nowrap" onClick={handleExport}>
-            <Download className="h-4 w-4" />
-            <span className="hidden sm:inline">Export</span>
-          </Button>
-
-          {selectedIds.length > 0 && (
-            <Button
-              variant="destructive"
-              className="gap-2 whitespace-nowrap"
-              onClick={() => setShowBulkDeleteDialog(true)}
-            >
-              <Trash2 className="h-4 w-4" />
-              <span className="hidden sm:inline">Deprecate ({selectedIds.length})</span>
-              <span className="sm:hidden">({selectedIds.length})</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="gap-2">
+              <Columns3 className="h-4 w-4" />
+              Columns
             </Button>
-          )}
-        </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuCheckboxItem
+              checked={!hiddenColumns.includes("protocol")}
+              onCheckedChange={() => toggleColumn("protocol")}
+            >
+              Protocol
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={!hiddenColumns.includes("messageFormat")}
+              onCheckedChange={() => toggleColumn("messageFormat")}
+            >
+              Format
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={!hiddenColumns.includes("topic")}
+              onCheckedChange={() => toggleColumn("topic")}
+            >
+              Topic
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={!hiddenColumns.includes("groupName")}
+              onCheckedChange={() => toggleColumn("groupName")}
+            >
+              Group Name
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <Button variant="outline" onClick={handleExport} className="gap-2">
+          <Download className="h-4 w-4" />
+          Export
+        </Button>
       </div>
 
-      {/* Policies Table */}
-      {filteredAndSortedPolicies.length === 0 ? (
-        <div className="border border-border rounded-lg bg-card">
-          <div className="flex flex-col items-center justify-center py-12">
-            <Radio className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No communication policies found</h3>
-            <p className="text-muted-foreground text-center mb-6">
-              {searchTerm || protocolFilter !== "all" || formatFilter !== "all" || statusFilter !== "all"
-                ? "Try adjusting your search terms or filters"
-                : "Get started by creating your first communication policy"}
-            </p>
-            {!searchTerm && protocolFilter === "all" && formatFilter === "all" && statusFilter === "all" && (
-              <Button onClick={() => setShowAddModal(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                Create Policy
-              </Button>
-            )}
-          </div>
+      {/* Bulk Actions */}
+      {selectedIds.length > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-center justify-between">
+          <span className="text-sm font-medium">
+            {selectedIds.length} policy(ies) selected
+          </span>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setShowBulkDeleteDialog(true)}
+          >
+            Deprecate Selected
+          </Button>
         </div>
-      ) : (
-        <div className="border border-border rounded-lg bg-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[50px]">
-                    <Checkbox
-                      checked={
-                        selectedIds.length === filteredAndSortedPolicies.length &&
-                        filteredAndSortedPolicies.length > 0
-                      }
-                      onCheckedChange={toggleSelectAll}
-                    />
-                  </TableHead>
-                  <TableHead className="min-w-[220px]">
-                    <button
-                      onClick={() => handleSort("name")}
-                      className="flex items-center gap-2 hover:text-foreground transition-colors"
-                    >
-                      Name <SortIcon column="name" />
-                    </button>
-                  </TableHead>
+      )}
+
+      {/* Table */}
+      <div className="border rounded-lg">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-12">
+                  <input
+                    type="checkbox"
+                    checked={
+                      selectedIds.length === filteredPolicies.length &&
+                      filteredPolicies.length > 0
+                    }
+                    onChange={toggleSelectAll}
+                    className="rounded"
+                  />
+                </TableHead>
+                <TableHead className="min-w-[200px]">
+                  <button
+                    onClick={() => handleSort("name")}
+                    className="flex items-center gap-2 hover:text-foreground transition-colors"
+                  >
+                    Name <SortIcon column="name" />
+                  </button>
+                </TableHead>
+                {!hiddenColumns.includes("protocol") && (
                   <TableHead className="min-w-[120px]">
                     <button
                       onClick={() => handleSort("protocol")}
@@ -469,6 +472,8 @@ export default function CommPoliciesPage() {
                       Protocol <SortIcon column="protocol" />
                     </button>
                   </TableHead>
+                )}
+                {!hiddenColumns.includes("messageFormat") && (
                   <TableHead className="min-w-[120px]">
                     <button
                       onClick={() => handleSort("messageFormat")}
@@ -477,189 +482,194 @@ export default function CommPoliciesPage() {
                       Format <SortIcon column="messageFormat" />
                     </button>
                   </TableHead>
+                )}
+                {!hiddenColumns.includes("topic") && (
                   <TableHead className="min-w-[120px]">Topic</TableHead>
-                  {!hiddenColumns.includes("groupName") && (
-                    <TableHead className="min-w-[140px]">
-                      <button
-                        onClick={() => handleSort("groupName")}
-                        className="flex items-center gap-2 hover:text-foreground transition-colors"
-                      >
-                        Group Name <SortIcon column="groupName" />
-                      </button>
-                    </TableHead>
-                  )}
-                  <TableHead className="min-w-[100px]">
+                )}
+                {!hiddenColumns.includes("groupName") && (
+                  <TableHead className="min-w-[140px]">
                     <button
-                      onClick={() => handleSort("linkedItems")}
+                      onClick={() => handleSort("groupName")}
                       className="flex items-center gap-2 hover:text-foreground transition-colors"
                     >
-                      Linked Items <SortIcon column="linkedItems" />
+                      Group Name <SortIcon column="groupName" />
                     </button>
                   </TableHead>
-                  <TableHead className="min-w-[100px]">
-                    <button
-                      onClick={() => handleSort("status")}
-                      className="flex items-center gap-2 hover:text-foreground transition-colors"
-                    >
-                      Status <SortIcon column="status" />
-                    </button>
-                  </TableHead>
-                  {!hiddenColumns.includes("firmware") && (
-                    <TableHead className="min-w-[100px]">Firmware</TableHead>
-                  )}
-                  {!hiddenColumns.includes("version") && (
-                    <TableHead className="min-w-[100px]">Version</TableHead>
-                  )}
-                  {!hiddenColumns.includes("itemType") && (
-                    <TableHead className="min-w-[140px]">Item Type</TableHead>
-                  )}
-                  {!hiddenColumns.includes("createdAt") && (
-                    <TableHead className="min-w-[120px]">
-                      <button
-                        onClick={() => handleSort("createdAt")}
-                        className="flex items-center gap-2 hover:text-foreground transition-colors"
-                      >
-                        Created <SortIcon column="createdAt" />
-                      </button>
-                    </TableHead>
-                  )}
-                  <TableHead className="w-[50px]"></TableHead>
+                )}
+                <TableHead className="min-w-[100px]">
+                  <button
+                    onClick={() => handleSort("linkedItems")}
+                    className="flex items-center gap-2 hover:text-foreground transition-colors"
+                  >
+                    Linked Items <SortIcon column="linkedItems" />
+                  </button>
+                </TableHead>
+                <TableHead className="min-w-[100px]">
+                  <button
+                    onClick={() => handleSort("status")}
+                    className="flex items-center gap-2 hover:text-foreground transition-colors"
+                  >
+                    Status <SortIcon column="status" />
+                  </button>
+                </TableHead>
+                <TableHead className="min-w-[120px]">
+                  <button
+                    onClick={() => handleSort("createdAt")}
+                    className="flex items-center gap-2 hover:text-foreground transition-colors"
+                  >
+                    Created <SortIcon column="createdAt" />
+                  </button>
+                </TableHead>
+                <TableHead className="w-12"></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={10} className="text-center py-8">
+                    <div className="flex items-center justify-center gap-2">
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                      <span>Loading policies...</span>
+                    </div>
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {paginatedPolicies.map((policy) => (
-                  <TableRow key={policy.id} className="hover:bg-muted/50">
+              ) : filteredPolicies.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                    No communication policies found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredPolicies.map((policy) => (
+                  <TableRow key={policy.id}>
                     <TableCell>
-                      <Checkbox
+                      <input
+                        type="checkbox"
                         checked={selectedIds.includes(policy.id)}
-                        onCheckedChange={() => toggleSelectPolicy(policy.id)}
+                        onChange={() => toggleSelectPolicy(policy.id)}
+                        className="rounded"
                       />
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <Radio className="h-4 w-4 text-muted-foreground" />
-                        <div>
-                          <p className="font-medium">{policy.name}</p>
-                          {!hiddenColumns.includes("description") && policy.description && (
-                            <p className="text-xs text-muted-foreground truncate max-w-[200px]">
-                              {policy.description}
-                            </p>
-                          )}
-                        </div>
+                        <Radio className="h-4 w-4 text-blue-500" />
+                        <span className="font-medium">{policy.name}</span>
                       </div>
                     </TableCell>
+                    {!hiddenColumns.includes("protocol") && (
+                      <TableCell>
+                        <Badge variant="outline">{policy.protocol}</Badge>
+                      </TableCell>
+                    )}
+                    {!hiddenColumns.includes("messageFormat") && (
+                      <TableCell>
+                        <Badge className="bg-gradient-to-r from-blue-500 to-indigo-500 text-white border-0">
+                          {policy.messageFormat}
+                        </Badge>
+                      </TableCell>
+                    )}
+                    {!hiddenColumns.includes("topic") && (
+                      <TableCell>
+                        <span className="text-sm text-muted-foreground">
+                          {policy.topic || policy.centricType}
+                        </span>
+                      </TableCell>
+                    )}
+                    {!hiddenColumns.includes("groupName") && (
+                      <TableCell>
+                        <span className="text-sm">{policy.groupName}</span>
+                      </TableCell>
+                    )}
                     <TableCell>
-                      <Badge variant="outline" className="text-xs">
-                        {policy.protocol}
+                      <Badge variant="secondary">{policy.linkedItems}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={policy.status === "Active" ? "default" : "secondary"}
+                        className={
+                          policy.status === "Active"
+                            ? "bg-gradient-to-r from-green-500 to-emerald-600 text-white border-0"
+                            : policy.status === "Draft"
+                              ? "bg-gradient-to-r from-pink-500 to-rose-500 text-white border-0"
+                              : "bg-gradient-to-r from-gray-500 to-slate-500 text-white border-0"
+                        }
+                      >
+                        {policy.status}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      {getFormatBadge(policy.messageFormat)}
-                    </TableCell>
-                    <TableCell>
-                      <code className="text-sm font-mono bg-muted px-2 py-1 rounded">{policy.topic}</code>
-                    </TableCell>
-                    {!hiddenColumns.includes("groupName") && (
-                      <TableCell>
-                        <Badge variant="secondary" className="text-xs">
-                          {policy.groupName}
-                        </Badge>
-                      </TableCell>
-                    )}
-                    <TableCell>
-                      <span className="text-sm font-medium">{policy.linkedItems}</span>
-                    </TableCell>
-                    <TableCell>{getStatusBadge(policy.status)}</TableCell>
-                    {!hiddenColumns.includes("firmware") && (
-                      <TableCell>
-                        {policy.firmwareControlled ? (
-                          <Badge className="bg-gradient-to-r from-blue-500 to-indigo-500 text-white border-0">
-                            <Cpu className="h-3 w-3 mr-1" />
-                            Yes
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-xs">
-                            No
-                          </Badge>
-                        )}
-                      </TableCell>
-                    )}
-                    {!hiddenColumns.includes("version") && (
-                      <TableCell>
-                        <code className="text-xs font-mono bg-muted px-2 py-1 rounded">{policy.version}</code>
-                      </TableCell>
-                    )}
-                    {!hiddenColumns.includes("itemType") && (
-                      <TableCell>
-                        <Badge variant="outline" className="text-xs">
-                          {policy.itemType}
-                        </Badge>
-                      </TableCell>
-                    )}
-                    {!hiddenColumns.includes("createdAt") && (
-                      <TableCell className="text-muted-foreground text-sm">
+                      <span className="text-sm text-muted-foreground">
                         {policy.createdAt}
-                      </TableCell>
-                    )}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <Button variant="ghost" size="icon">
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => {
-                            setSelectedPolicy(policy)
-                            setShowViewModal(true)
-                          }}>
-                            View Details
+                          <DropdownMenuItem onClick={() => handleViewPolicy(policy)}>
+                            <Eye className="h-4 w-4 mr-2" />
+                            View
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => {
-                            setSelectedPolicy(policy)
-                            setShowEditModal(true)
-                          }}>
-                            Edit Policy
+                          <DropdownMenuItem onClick={() => handleEditPolicyClick(policy)}>
+                            <Edit2 className="h-4 w-4 mr-2" />
+                            Edit
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
-                            className="text-destructive"
-                            onClick={() => {
-                              setSelectedPolicy(policy)
-                              setShowDeleteModal(true)
-                            }}
+                            onClick={() => handleDeletePolicyClick(policy)}
+                            className="text-red-600"
                           >
-                            Deprecate
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Delete
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Pagination */}
-          <Pagination
-            currentPage={currentPage}
-            totalPages={totalPages}
-            pageSize={pageSize}
-            totalItems={totalItems}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size)
-              setCurrentPage(1)
-            }}
-          />
+                ))
+              )}
+            </TableBody>
+          </Table>
         </div>
-      )}
 
-      {/* ✅ Modals */}
-      <CreateCommPolicyModal 
-        open={showAddModal} 
-        onOpenChange={setShowAddModal} 
-        onSuccess={handleCreatePolicy} 
+        {/* Pagination */}
+        <div className="flex items-center justify-between px-4 py-4 border-t">
+          <div className="text-sm text-muted-foreground">
+            Showing {filteredPolicies.length} of {totalCount} policies
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage === 1 || loading}
+            >
+              Previous
+            </Button>
+            <span className="text-sm">
+              Page {currentPage} of {totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages || loading}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Modals */}
+      <CreateCommPolicyModal
+        open={showAddModal}
+        onOpenChange={setShowAddModal}
+        onSuccess={handleCreatePolicy}
       />
 
       {selectedPolicy && (
@@ -685,25 +695,37 @@ export default function CommPoliciesPage() {
             open={showDeleteModal}
             onOpenChange={setShowDeleteModal}
             policy={selectedPolicy}
-            onSuccess={handleDeletePolicy}
+            onConfirm={handleDeletePolicy}
           />
         </>
       )}
 
-      {/* ✅ Bulk Delete Confirmation */}
-      <ConfirmationDialog
-        open={showBulkDeleteDialog}
-        onOpenChange={setShowBulkDeleteDialog}
-        title={`Deprecate ${selectedIds.length} Policy${selectedIds.length > 1 ? 's' : ''}`}
-        description={`Are you sure you want to deprecate ${selectedIds.length} selected polic${selectedIds.length > 1 ? 'ies' : 'y'}? This will prevent new items from using these policies.`}
-        confirmLabel="Deprecate"
-        cancelLabel="Cancel"
-        variant="destructive"
-        onConfirm={handleBulkDelete}
-      />
-
-      {/* Toast Notification */}
-      {showToast && <Toast type={toastType} message={toastMessage} onClose={() => setShowToast(false)} />}
+      {/* Bulk Delete Confirmation Dialog */}
+      {showBulkDeleteDialog && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-semibold mb-2">Deprecate Selected Policies</h3>
+            <p className="text-sm text-muted-foreground mb-4">
+              Are you sure you want to deprecate {selectedIds.length} selected policy(ies)?
+              This action cannot be undone.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setShowBulkDeleteDialog(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={handleBulkDeprecate}
+              >
+                Deprecate All
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

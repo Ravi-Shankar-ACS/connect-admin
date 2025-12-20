@@ -1,6 +1,5 @@
 "use client"
 
-import type React from "react"
 import { useState, useEffect } from "react"
 import {
   Dialog,
@@ -14,29 +13,51 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { 
-  X, Radio, Camera, FileJson, Code, Wifi,
-  BatteryCharging, Zap, Car, Music, Lightbulb, Fan,
-  Video, Music as AudioIcon, Bike, Truck, Package,
-  WifiOff, Cpu, Globe, Code2, Braces, Database,
-  FileText, FileCode, AlertCircle, Lock
+  AlertCircle, 
+  X, 
+  Plus, 
+  FileCode, 
+  Database,
+  FileText,
+  Loader2
 } from "lucide-react"
+import type { CommPolicy } from "@/lib/comm-policy-api"
 
 interface EditCommPolicyModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  policy: any
-  onSuccess: (policy: any) => void
+  policy: CommPolicy
+  onSuccess: (policy: Partial<CommPolicy>) => void
 }
 
-export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: EditCommPolicyModalProps) {
-  // Default JSON structures
+export function EditCommPolicyModal({ 
+  open, 
+  onOpenChange, 
+  policy, 
+  onSuccess 
+}: EditCommPolicyModalProps) {
+  const [formData, setFormData] = useState({
+    name: "",
+    icon: "",
+    groupName: "",
+    centricType: "TOPIC" as "TOPIC" | "PAYLOAD",
+    messageStructure: "",
+    needConfirmation: false,
+    confirmationStructure: "",
+    payloadTopics: [""],
+    payloadMessageStructure: "",
+    payloadConfirmationStructure: "",
+  })
+
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const hasLinkedItems = policy.linkedItems > 0
+
+  // Default message structures
   const defaultMessageStructure = `{
   "schema": "v1",
   "type": "telemetry",
@@ -90,37 +111,13 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
   ]
 }`
 
-  const [formData, setFormData] = useState({
-    name: "",
-    icon: "",
-    groupName: "",
-    firmwareControlled: false,
-    itemType: "",
-    protocol: "",
-    messageFormat: "",
-    centricType: "TOPIC",
-    messageStructure: defaultMessageStructure,
-    needConfirmation: false,
-    confirmationStructure: defaultConfirmationStructure,
-    payloadTopics: [""],
-    payloadMessageStructure: defaultPayloadMessageStructure,
-    payloadConfirmationStructure: defaultPayloadConfirmationStructure,
-  })
-
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [imagePreview, setImagePreview] = useState<string | null>(null)
-
-  // Reset form when policy changes
+  // Initialize form when policy changes
   useEffect(() => {
     if (policy) {
       setFormData({
         name: policy.name || "",
         icon: policy.icon || "",
         groupName: policy.groupName || "",
-        firmwareControlled: policy.firmwareControlled || false,
-        itemType: policy.itemType || "",
-        protocol: policy.protocol || "",
-        messageFormat: policy.messageFormat || "",
         centricType: policy.centricType || "TOPIC",
         messageStructure: policy.messageStructure || defaultMessageStructure,
         needConfirmation: !!policy.confirmationStructure,
@@ -134,7 +131,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
     }
   }, [policy])
 
-  // Handle payload topics
+  // Handle payload topics array
   const handleAddTopic = () => {
     setFormData({
       ...formData,
@@ -146,7 +143,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
     const newTopics = formData.payloadTopics.filter((_, i) => i !== index)
     setFormData({
       ...formData,
-      payloadTopics: newTopics
+      payloadTopics: newTopics.length > 0 ? newTopics : [""]
     })
   }
 
@@ -159,63 +156,52 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
     })
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Validation helper
+  const isStringNotEmpty = (str: string | undefined): boolean => {
+    return typeof str === 'string' && str.trim().length > 0
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setIsSubmitting(true)
 
-    const updatedPolicy = {
-      ...policy,
-      ...formData,
-      confirmationStructure: formData.centricType === "TOPIC" && formData.needConfirmation ? formData.confirmationStructure : null,
-      payloadTopics: formData.centricType === "PAYLOAD" ? formData.payloadTopics.filter((t: string) => t && t.trim()) : [],
-      payloadMessageStructure: formData.centricType === "PAYLOAD" ? formData.payloadMessageStructure : null,
-      payloadConfirmationStructure: formData.centricType === "PAYLOAD" ? formData.payloadConfirmationStructure : null,
+    try {
+      // Build updated policy data
+      const updatedPolicy: Partial<CommPolicy> = {
+        name: formData.name,
+        icon: formData.icon,
+        description: `Communication policy for ${policy.protocol} with ${policy.centricType} centric type`,
+      }
+
+      // Add TOPIC-centric fields
+      if (policy.centricType === "TOPIC") {
+        updatedPolicy.messageStructure = formData.messageStructure
+        if (formData.needConfirmation) {
+          updatedPolicy.confirmationStructure = formData.confirmationStructure
+        } else {
+          updatedPolicy.confirmationStructure = undefined
+        }
+      }
+
+      // Add PAYLOAD-centric fields
+      if (policy.centricType === "PAYLOAD") {
+        updatedPolicy.payloadTopics = formData.payloadTopics.filter(t => t && t.trim())
+        updatedPolicy.payloadMessageStructure = formData.payloadMessageStructure
+        updatedPolicy.payloadConfirmationStructure = formData.payloadConfirmationStructure
+      }
+
+      await onSuccess(updatedPolicy)
+    } catch (error) {
+      console.error('Error submitting form:', error)
+    } finally {
+      setIsSubmitting(false)
     }
-
-    onSuccess(updatedPolicy)
-    onOpenChange(false)
-  }
-
-  // Icon options for dropdown
-  const iconOptions = [
-    { value: "charger", label: "Charger", icon: BatteryCharging },
-    { value: "sensor", label: "Sensor", icon: Wifi },
-    { value: "light", label: "Light", icon: Lightbulb },
-    { value: "fan", label: "Fan", icon: Fan },
-    { value: "music", label: "Music", icon: Music },
-    { value: "switch", label: "Switch", icon: Zap },
-    { value: "drone", label: "Drone", icon: Package },
-    { value: "car", label: "Car", icon: Car },
-    { value: "energy", label: "Energy", icon: Zap },
-    { value: "video", label: "Video", icon: Video },
-    { value: "audio", label: "Audio", icon: AudioIcon },
-    { value: "bike", label: "Bike", icon: Bike },
-    { value: "truck", label: "Truck", icon: Truck },
-    { value: "device", label: "Device", icon: Package },
-    { value: "thing", label: "Thing", icon: WifiOff },
-    { value: "cpu", label: "CPU", icon: Cpu },
-    { value: "globe", label: "Globe", icon: Globe },
-    { value: "radio", label: "Radio", icon: Radio },
-    { value: "code", label: "Code", icon: Code2 },
-    { value: "json", label: "JSON", icon: Braces },
-    { value: "database", label: "Database", icon: Database },
-  ]
-
-  const hasLinkedItems = policy?.linkedItems > 0
-
-  // Helper function to safely check if a string is not empty
-  const isStringNotEmpty = (str: string | null | undefined): boolean => {
-    return str !== null && str !== undefined && typeof str === 'string' && str.trim().length > 0
-  }
-
-  // Helper function to safely get string value
-  const getSafeString = (str: string | null | undefined, defaultValue: string = ""): string => {
-    return str !== null && str !== undefined && typeof str === 'string' ? str : defaultValue
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl h-[90vh] flex flex-col p-0">
-        {/* ✅ Fixed Header */}
+        {/* Fixed Header */}
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle className="text-xl">Edit Communication Policy</DialogTitle>
           <DialogDescription>
@@ -223,10 +209,10 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
           </DialogDescription>
         </DialogHeader>
 
-        {/* ✅ Scrollable Body */}
+        {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto px-6 py-4">
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* ✅ Section 1: Alert for linked items */}
+            {/* Warning for linked items */}
             {hasLinkedItems && (
               <Alert className="bg-amber-50 border-amber-200">
                 <AlertCircle className="h-4 w-4 text-amber-600" />
@@ -236,7 +222,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
               </Alert>
             )}
 
-            {/* ✅ Section 2: Basic Information */}
+            {/* Section 1: Basic Information */}
             <div className="space-y-4">
               <h3 className="text-sm font-medium uppercase text-muted-foreground tracking-wide">
                 Basic Information
@@ -244,136 +230,78 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
               
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="edit-name">
+                  <Label htmlFor="name">
                     Name <span className="text-destructive">*</span>
                   </Label>
                   <Input
-                    id="edit-name"
+                    id="name"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    disabled={hasLinkedItems}
+                    placeholder="Enter Communication Policy Name"
                     className="h-11 w-full"
                     required
                   />
-                  {hasLinkedItems && (
-                    <p className="text-xs text-muted-foreground">
-                      <Lock className="h-3 w-3 inline mr-1" />
-                      Name cannot be changed while items are linked
-                    </p>
-                  )}
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="edit-icon">
-                    Icon <span className="text-destructive">*</span>
-                  </Label>
-                  <Select 
-                    value={formData.icon} 
-                    onValueChange={(value) => setFormData({ ...formData, icon: value })}
-                  >
-                    <SelectTrigger id="edit-icon" className="h-11 w-full">
-                      <SelectValue placeholder="Select an icon" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-64">
-                      {iconOptions.map((iconOption) => {
-                        const IconComponent = iconOption.icon
-                        return (
-                          <SelectItem key={iconOption.value} value={iconOption.value}>
-                            <div className="flex items-center gap-2">
-                              <IconComponent className="h-4 w-4" />
-                              <span>{iconOption.label}</span>
-                            </div>
-                          </SelectItem>
-                        )
-                      })}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
-
-            <Separator />
-
-            {/* ✅ Section 3: Group Configuration */}
-            <div className="space-y-4">
-              <h3 className="text-sm font-medium uppercase text-muted-foreground tracking-wide">
-                Group Configuration
-              </h3>
-              
-              <div className="space-y-2">
-                <Label htmlFor="edit-groupName">
-                  Group Name <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="edit-groupName"
-                  value={formData.groupName}
-                  onChange={(e) => setFormData({ ...formData, groupName: e.target.value })}
-                  disabled={hasLinkedItems}
-                  className="h-11 w-full"
-                  required
-                />
-                {hasLinkedItems && (
+                  <Label htmlFor="icon">Icon</Label>
+                  <Input
+                    id="icon"
+                    value={formData.icon}
+                    onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
+                    placeholder="e.g., radio, wifi, cpu"
+                    className="h-11 w-full"
+                  />
                   <p className="text-xs text-muted-foreground">
-                    <Lock className="h-3 w-3 inline mr-1" />
-                    Group name cannot be changed while items are linked
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <Separator />
-
-            {/* ✅ Section 4: Firmware Control */}
-            <div className="space-y-4">
-              <h3 className="text-sm font-medium uppercase text-muted-foreground tracking-wide">
-                Firmware Control
-              </h3>
-              
-              <div className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
-                <div className="space-y-0.5">
-                  <Label className="text-base">Need us to provide firmware?</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Firmware Controlled
+                    Icon identifier for display purposes
                   </p>
                 </div>
-                <Switch
-                  checked={formData.firmwareControlled}
-                  onCheckedChange={(checked) => setFormData({ ...formData, firmwareControlled: checked })}
-                />
+
+                <div className="space-y-2">
+                  <Label>Group Name (Immutable)</Label>
+                  <Input
+                    value={formData.groupName}
+                    disabled
+                    className="h-11 w-full bg-muted cursor-not-allowed"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Group name cannot be changed after creation
+                  </p>
+                </div>
               </div>
             </div>
 
             <Separator />
 
-            {/* ✅ Section 5: Read-only Technical Info */}
+            {/* Section 2: Immutable Technical Configuration */}
             <div className="space-y-4">
               <h3 className="text-sm font-medium uppercase text-muted-foreground tracking-wide">
-                Technical Information (Read-only)
+                Technical Configuration (Read-Only)
               </h3>
               
-              <div className="grid grid-cols-2 gap-4 bg-muted/30 p-4 rounded-lg">
-                <div className="space-y-1">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1 p-3 bg-muted/20 rounded-lg">
                   <p className="text-xs text-muted-foreground">Item Type</p>
                   <Badge variant="outline" className="text-xs">
-                    {policy?.itemType || "—"}
+                    {policy.itemType || "—"}
                   </Badge>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 p-3 bg-muted/20 rounded-lg">
                   <p className="text-xs text-muted-foreground">Protocol</p>
                   <Badge variant="outline" className="text-xs">
-                    {policy?.protocol || "—"}
+                    {policy.protocol || "—"}
                   </Badge>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 p-3 bg-muted/20 rounded-lg">
                   <p className="text-xs text-muted-foreground">Message Format</p>
                   <Badge className="bg-gradient-to-r from-blue-500 to-indigo-500 text-white border-0 text-xs">
-                    {policy?.messageFormat || "—"}
+                    {policy.messageFormat || "—"}
                   </Badge>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 p-3 bg-muted/20 rounded-lg">
                   <p className="text-xs text-muted-foreground">Centric Type</p>
                   <Badge variant="secondary" className="text-xs">
-                    {policy?.centricType || "—"}
+                    {policy.centricType || "—"}
                   </Badge>
                 </div>
               </div>
@@ -384,7 +312,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
 
             <Separator />
 
-            {/* ✅ Section 6: Centric Configuration */}
+            {/* Section 3: Centric Configuration Display */}
             <div className="space-y-4">
               <h3 className="text-sm font-medium uppercase text-muted-foreground tracking-wide">
                 Centric Configuration
@@ -405,9 +333,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
               </div>
             </div>
 
-            {/* ✅ CONDITIONAL FIELDS BASED ON CENTRIC TYPE */}
-            
-            {/* BRANCH A: TOPIC Centric Type */}
+            {/* BRANCH A: TOPIC Configuration */}
             {formData.centricType === "TOPIC" && (
               <>
                 <div className="space-y-4">
@@ -417,7 +343,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
                   
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="edit-messageStructure">
+                      <Label htmlFor="messageStructure">
                         Message Structure <span className="text-destructive">*</span>
                       </Label>
                       <div className="space-y-2">
@@ -429,7 +355,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
                           </Badge>
                         </div>
                         <Textarea
-                          id="edit-messageStructure"
+                          id="messageStructure"
                           value={formData.messageStructure}
                           onChange={(e) => setFormData({ ...formData, messageStructure: e.target.value })}
                           placeholder={`{
@@ -439,27 +365,25 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
                           className="min-h-[180px] w-full font-mono text-sm"
                           required
                         />
-                        <p className="text-xs text-muted-foreground">Define the message structure schema in JSON format</p>
+                        <p className="text-xs text-muted-foreground">Define the message structure schema</p>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
-                      <div className="space-y-0.5">
-                        <Label className="text-base">Need confirmation message structure?</Label>
-                        <p className="text-sm text-muted-foreground">
-                          Toggle on/off for confirmation structure
-                        </p>
-                      </div>
+                    <div className="flex items-center space-x-2 p-3 bg-muted/20 rounded-lg">
                       <Switch
+                        id="needConfirmation"
                         checked={formData.needConfirmation}
                         onCheckedChange={(checked) => setFormData({ ...formData, needConfirmation: checked })}
                       />
+                      <Label htmlFor="needConfirmation" className="cursor-pointer">
+                        Confirmation message structure will be optional
+                      </Label>
                     </div>
 
                     {formData.needConfirmation && (
                       <div className="space-y-2">
-                        <Label htmlFor="edit-confirmationStructure">
-                          Confirmation Message Structure <span className="text-destructive">*</span>
+                        <Label htmlFor="confirmationStructure">
+                          Confirmation Structure <span className="text-destructive">*</span>
                         </Label>
                         <div className="space-y-2">
                           <div className="flex items-center justify-between">
@@ -470,7 +394,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
                             </Badge>
                           </div>
                           <Textarea
-                            id="edit-confirmationStructure"
+                            id="confirmationStructure"
                             value={formData.confirmationStructure}
                             onChange={(e) => setFormData({ ...formData, confirmationStructure: e.target.value })}
                             placeholder={`{
@@ -491,7 +415,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
               </>
             )}
 
-            {/* BRANCH B: PAYLOAD Centric Type */}
+            {/* BRANCH B: PAYLOAD Configuration */}
             {formData.centricType === "PAYLOAD" && (
               <>
                 <div className="space-y-4">
@@ -501,7 +425,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
                   
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="edit-payloadTopics">
+                      <Label htmlFor="payloadTopics">
                         Payload Centric Topics <span className="text-destructive">*</span>
                       </Label>
                       <div className="space-y-2">
@@ -540,7 +464,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="edit-payloadMessageStructure">
+                      <Label htmlFor="payloadMessageStructure">
                         Payload Centric Message Structure <span className="text-destructive">*</span>
                       </Label>
                       <div className="space-y-2">
@@ -552,7 +476,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
                           </Badge>
                         </div>
                         <Textarea
-                          id="edit-payloadMessageStructure"
+                          id="payloadMessageStructure"
                           value={formData.payloadMessageStructure}
                           onChange={(e) => setFormData({ ...formData, payloadMessageStructure: e.target.value })}
                           placeholder={`{
@@ -568,19 +492,19 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="edit-payloadConfirmationStructure">
-                        Payload Centric Confirmation Message Structure <span className="text-destructive">*</span>
+                      <Label htmlFor="payloadConfirmationStructure">
+                        Payload Confirmation Message Structure <span className="text-destructive">*</span>
                       </Label>
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium">Payload Confirmation Schema</span>
+                          <span className="text-sm font-medium">Confirmation Schema</span>
                           <Badge variant="outline" className="text-xs">
                             <FileText className="h-3 w-3 mr-1" />
-                            Required
+                            Confirmation
                           </Badge>
                         </div>
                         <Textarea
-                          id="edit-payloadConfirmationStructure"
+                          id="payloadConfirmationStructure"
                           value={formData.payloadConfirmationStructure}
                           onChange={(e) => setFormData({ ...formData, payloadConfirmationStructure: e.target.value })}
                           placeholder={`{
@@ -591,7 +515,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
                           className="min-h-[180px] w-full font-mono text-sm"
                           required
                         />
-                        <p className="text-xs text-muted-foreground">Confirmation message structures will be required</p>
+                        <p className="text-xs text-muted-foreground">Define the payload confirmation structure schema</p>
                       </div>
                     </div>
                   </div>
@@ -600,92 +524,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
               </>
             )}
 
-            {/* BRANCH C: HYBRID Centric Type */}
-            {formData.centricType === "HYBRID" && (
-              <>
-                <div className="space-y-4">
-                  <h3 className="text-sm font-medium uppercase text-muted-foreground tracking-wide">
-                    Hybrid Configuration
-                  </h3>
-                  
-                  <div className="space-y-4">
-                    {/* Hybrid - Topic Section */}
-                    <div className="space-y-2">
-                      <Label className="text-base">Topic Configuration</Label>
-                      <div className="space-y-2">
-                        <Label htmlFor="edit-hybridMessageStructure">
-                          Message Structure
-                        </Label>
-                        <Textarea
-                          id="edit-hybridMessageStructure"
-                          value={formData.messageStructure}
-                          onChange={(e) => setFormData({ ...formData, messageStructure: e.target.value })}
-                          placeholder="Enter topic message structure"
-                          className="min-h-[120px] w-full font-mono text-sm"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Hybrid - Payload Section */}
-                    <div className="space-y-2">
-                      <Label className="text-base">Payload Configuration</Label>
-                      <div className="space-y-2">
-                        <Label htmlFor="edit-hybridPayloadStructure">
-                          Payload Message Structure
-                        </Label>
-                        <Textarea
-                          id="edit-hybridPayloadStructure"
-                          value={formData.payloadMessageStructure}
-                          onChange={(e) => setFormData({ ...formData, payloadMessageStructure: e.target.value })}
-                          placeholder="Enter payload message structure"
-                          className="min-h-[120px] w-full font-mono text-sm"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <Separator />
-              </>
-            )}
-
-            {/* ✅ Section 7: Read-only System Information */}
-            <div className="space-y-4">
-              <h3 className="text-sm font-medium uppercase text-muted-foreground tracking-wide">
-                System Information
-              </h3>
-              
-              <div className="grid grid-cols-2 gap-4 bg-muted/30 p-4 rounded-lg">
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Created</p>
-                  <p className="text-sm font-medium">{policy?.createdAt || "—"}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Linked Items</p>
-                  <p className="text-sm font-medium">{policy?.linkedItems || 0}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Version</p>
-                  <p className="text-sm font-medium">{policy?.version || "—"}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Status</p>
-                  <Badge 
-                    variant={policy?.status === "Active" ? "default" : "secondary"}
-                    className={
-                      policy?.status === "Active"
-                        ? "bg-gradient-to-r from-green-500 to-emerald-500 text-white border-0"
-                        : "bg-gradient-to-r from-pink-500 to-rose-500 text-white border-0"
-                    }
-                  >
-                    {policy?.status || "—"}
-                  </Badge>
-                </div>
-              </div>
-            </div>
-
-            <Separator />
-
-            {/* ✅ Section 8: Information Alert */}
+            {/* Section 4: Information Alert */}
             <Alert>
               <AlertDescription className="text-xs">
                 Some fields are restricted when items are linked. Technical configuration cannot be changed after creation.
@@ -694,7 +533,7 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
           </form>
         </div>
 
-        {/* ✅ Fixed Footer */}
+        {/* Fixed Footer */}
         <DialogFooter className="border-t px-6 py-4">
           <div className="flex w-full justify-between">
             <Button 
@@ -702,12 +541,14 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
               variant="outline" 
               onClick={() => onOpenChange(false)}
               className="h-11"
+              disabled={isSubmitting}
             >
               Cancel
             </Button>
             <Button 
               onClick={handleSubmit}
               disabled={
+                isSubmitting ||
                 !isStringNotEmpty(formData.name) || 
                 !isStringNotEmpty(formData.icon) || 
                 !isStringNotEmpty(formData.groupName) ||
@@ -722,7 +563,14 @@ export function EditCommPolicyModal({ open, onOpenChange, policy, onSuccess }: E
               }
               className="h-11 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
             >
-              Save Changes
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                'Save Changes'
+              )}
             </Button>
           </div>
         </DialogFooter>

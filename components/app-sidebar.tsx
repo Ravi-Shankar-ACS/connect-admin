@@ -17,6 +17,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Package,
+  Layers,
+  DoorOpen,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -31,6 +33,14 @@ const navigationGroups = [
       { title: "Users", href: "/users", icon: Users },
       { title: "Roles", href: "/roles", icon: ShieldCheck },
       { title: "Permissions", href: "/permissions", icon: Lock },
+    ],
+  },
+  {
+    label: "Infrastructure",
+    items: [
+      { title: "Projects", href: "/projects", icon: Building2 },
+      { title: "Spaces", href: "/spaces", icon: Layers },
+      { title: "Rooms", href: "/rooms", icon: DoorOpen },
     ],
   },
   {

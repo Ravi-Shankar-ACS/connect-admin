@@ -6,7 +6,10 @@ import authRoutes from './routes/auth.routes';
 import vendorRoutes from './routes/vendor.routes';
 import parameterRoutes from './routes/parameter.routes';
 import itemTypeRoutes from './routes/item-type.routes';
-import commPolicyRoutes from './routes/commPolicy.routes'; // ⭐ NEW IMPORT
+import commPolicyRoutes from './routes/commPolicy.routes';
+import projectRoutes from './routes/project.routes'; // ⭐ NEW
+import spaceRoutes from './routes/space.routes'; // ⭐ NEW
+import roomRoutes from './routes/room.routes'; // ⭐ NEW
 
 class App {
   public app: Application;
@@ -53,7 +56,10 @@ class App {
           vendors: 'active',
           parameters: 'active',
           itemTypes: 'active',
-          communicationPolicies: 'active', // ⭐ NEW
+          communicationPolicies: 'active',
+          projects: 'active', // ⭐ NEW
+          spaces: 'active', // ⭐ NEW
+          rooms: 'active', // ⭐ NEW
         }
       });
     });
@@ -74,8 +80,21 @@ class App {
     // Item Type Management
     this.app.use('/api/item-types', itemTypeRoutes);
 
-    // Communication Policy Management ⭐ NEW
+    // Communication Policy Management
     this.app.use('/api/comm-policies', commPolicyRoutes);
+
+    // ============================================
+    // HIERARCHY MANAGEMENT (Project → Space → Room)
+    // ============================================
+    
+    // Project Management ⭐ NEW
+    this.app.use('/api/projects', projectRoutes);
+
+    // Space Management ⭐ NEW
+    this.app.use('/api/spaces', spaceRoutes);
+
+    // Room Management ⭐ NEW
+    this.app.use('/api/rooms', roomRoutes);
 
     // ============================================
     // 404 HANDLER

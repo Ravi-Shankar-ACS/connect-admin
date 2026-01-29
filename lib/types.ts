@@ -5,6 +5,7 @@ export interface APIResponse<T = any> {
   data?: T;
   error?: string;
   message?: string;
+  pagination?: PaginationMeta; 
 }
 
 // Pagination Metadata
@@ -457,6 +458,243 @@ export const validateParameterName = (name: string): boolean => {
   const trimmed = name?.trim();
   return !!trimmed && trimmed.length >= 2 && trimmed.length <= 255;
 };
+
+
+export interface Project {
+  id: string
+  name: string
+  code: string
+  description?: string
+  location?: string
+  status: 'active' | 'inactive' | 'planning' | 'completed' | 'on_hold'
+  image_url?: string
+  image_hash?: string
+  image_size_bytes?: number
+  image_mime_type?: string
+  tags?: string[]
+  metadata?: Record<string, any>
+  space_count?: number
+  room_count?: number
+  created_by?: string
+  created_at: string
+  updated_at?: string
+  deleted_at?: string
+}
+
+export interface ProjectCreateRequest {
+  name: string
+  description?: string
+  location?: string
+  status?: 'active' | 'inactive' | 'planning' | 'completed' | 'on_hold'
+  image_url?: string
+  image_hash?: string
+  image_size_bytes?: number
+  image_mime_type?: string
+  tags?: string[]
+  metadata?: Record<string, any>
+}
+
+export interface ProjectUpdateRequest {
+  name?: string
+  description?: string
+  location?: string
+  status?: 'active' | 'inactive' | 'planning' | 'completed' | 'on_hold'
+  image_url?: string
+  image_hash?: string
+  image_size_bytes?: number
+  image_mime_type?: string
+  tags?: string[]
+  metadata?: Record<string, any>
+}
+
+export interface ProjectStats {
+  total: number
+  byStatus: {
+    active: number
+    inactive: number
+    planning: number
+    completed: number
+    on_hold: number
+  }
+  byLocation: Record<string, number>
+  totalSpaces: number
+  totalRooms: number
+}
+
+export interface ProjectDependencies {
+  hasDependencies: boolean
+  spaces?: number
+  rooms?: number
+}
+
+export interface ProjectHierarchy {
+  project: Project
+  spaces: Array<{
+    id: string
+    name: string
+    code: string
+    room_count: number
+  }>
+}
+
+// ============================================
+// SPACE TYPES
+// ============================================
+
+export interface Space {
+  id: string
+  name: string
+  code: string
+  project_id: string
+  description?: string
+  floor_level?: string
+  area_sqm?: number
+  status: 'active' | 'inactive' | 'maintenance' | 'under_construction'
+  tags?: string[]
+  metadata?: Record<string, any>
+  room_count?: number
+  project_name?: string
+  project_code?: string
+  project_status?: string
+  created_at: string
+  updated_at?: string
+  deleted_at?: string
+}
+
+export interface SpaceCreateRequest {
+  name: string
+  project_id: string
+  description?: string
+  floor_level?: string
+  area_sqm?: number
+  status?: 'active' | 'inactive' | 'maintenance' | 'under_construction'
+  tags?: string[]
+  metadata?: Record<string, any>
+}
+
+export interface SpaceUpdateRequest {
+  name?: string
+  project_id?: string
+  description?: string
+  floor_level?: string
+  area_sqm?: number
+  status?: 'active' | 'inactive' | 'maintenance' | 'under_construction'
+  tags?: string[]
+  metadata?: Record<string, any>
+}
+
+export interface SpaceStats {
+  total: number
+  byStatus: {
+    active: number
+    inactive: number
+    maintenance: number
+    under_construction: number
+  }
+  byProject: Record<string, number>
+  byFloorLevel: Record<string, number>
+  totalRooms: number
+  totalArea: number
+}
+
+export interface SpaceDependencies {
+  hasDependencies: boolean
+  rooms?: number
+}
+
+// ============================================
+// ROOM TYPES
+// ============================================
+
+export interface Room {
+  id: string
+  name: string
+  code: string
+  space_id: string
+  room_type?: string
+  description?: string
+  capacity?: number
+  area_sqm?: number
+  status: 'active' | 'inactive' | 'maintenance' | 'reserved'
+  device_count: number
+  tags?: string[]
+  metadata?: Record<string, any>
+  space_name?: string
+  space_code?: string
+  space_floor_level?: string
+  space_status?: string
+  project_id?: string
+  project_name?: string
+  project_code?: string
+  project_status?: string
+  created_at: string
+  updated_at?: string
+  deleted_at?: string
+}
+
+export interface RoomCreateRequest {
+  name: string
+  space_id: string
+  room_type?: string
+  description?: string
+  capacity?: number
+  area_sqm?: number
+  status?: 'active' | 'inactive' | 'maintenance' | 'reserved'
+  tags?: string[]
+  metadata?: Record<string, any>
+}
+
+export interface RoomUpdateRequest {
+  name?: string
+  space_id?: string
+  room_type?: string
+  description?: string
+  capacity?: number
+  area_sqm?: number
+  status?: 'active' | 'inactive' | 'maintenance' | 'reserved'
+  tags?: string[]
+  metadata?: Record<string, any>
+}
+
+export interface RoomStats {
+  total: number
+  byStatus: {
+    active: number
+    inactive: number
+    maintenance: number
+    reserved: number
+  }
+  byType: Record<string, number>
+  bySpace: Record<string, number>
+  byProject: Record<string, number>
+  totalCapacity: number
+  totalArea: number
+  totalDevices: number
+}
+
+export interface RoomDependencies {
+  hasDependencies: boolean
+  devices?: number
+}
+
+export interface RoomHierarchy {
+  room: Room
+  space: {
+    id: string
+    name: string
+    code: string
+    floor_level?: string
+  }
+  project: {
+    id: string
+    name: string
+    code: string
+  }
+}
+
+
+
+
 
 // ============================================
 // ERROR HANDLING

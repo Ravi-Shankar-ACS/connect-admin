@@ -10,7 +10,7 @@ const inter = Inter({ subsets: ["latin"] })
 export const metadata: Metadata = {
   title: "Connect Admin - Enterprise IoT Management Platform",
   description: "Policy-driven IoT device management and control plane for enterprise operations",
-  generator: "v0.app",
+  generator: "",
   icons: {
     icon: [
       {
